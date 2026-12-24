@@ -1,4 +1,4 @@
-# Bounty Hunter Clipboard
+Clipboard
 
 A clipboard history app for the Mac menu bar. It keeps the last 128 things you copied, lets you search and pin them, and deletes anything that looks like an API key after ten minutes.
 
