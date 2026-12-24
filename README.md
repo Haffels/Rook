@@ -23,7 +23,6 @@ macOS Tahoe added clipboard history to Spotlight. It is off until you turn it on
 ## Requirements
 
 - macOS 13 or later
-- Xcode 15 or later to build it
 
 ## Install
 
