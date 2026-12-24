@@ -11,6 +11,8 @@ import Carbon.HIToolbox
     }
 }
 
+extension Notification.Name { static let rookMove = Notification.Name("rookMove") }
+
 final class KeyPanel: NSPanel { override var canBecomeKey: Bool { true } }
 
 final class AppDelegate: NSObject, NSApplicationDelegate {
@@ -82,6 +84,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] e in
                 if Shortcuts.shared.recording != nil {
                     Shortcuts.shared.record(e)
+                    return nil
+                }
+                let arrow = [UInt16(kVK_UpArrow): -1, UInt16(kVK_DownArrow): 1][e.keyCode]
+                if let arrow, e.modifierFlags.intersection([.command, .option, .control, .shift]).isEmpty {
+                    NotificationCenter.default.post(name: .rookMove, object: arrow)
                     return nil
                 }
                 guard e.keyCode == UInt16(kVK_Escape) else { return e }

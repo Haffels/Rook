@@ -14,6 +14,7 @@ struct DeckView: View {
     @AppStorage("sound") private var sound = true
     @AppStorage("paste") private var paste = false
     @State private var hover: UUID?
+    @State private var restingMouse: NSPoint?
     @State private var shreds = 0
     @State private var armed = false
     @State private var dragging: UUID?
@@ -30,6 +31,9 @@ struct DeckView: View {
         VStack(spacing: 10) {
             HStack {
                 Text("Rook").font(.system(size: 18, weight: .semibold))
+                if let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String {
+                    Text("v\(version)").font(.caption.monospacedDigit()).foregroundColor(.secondary)
+                }
                 Spacer()
                 Text("\(monitor.cards.count) of \(ClipboardMonitor.cap)")
                     .font(.caption.monospacedDigit()).foregroundColor(.secondary)
@@ -80,21 +84,24 @@ struct DeckView: View {
                 .background(Theme.card, in: RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
             }
             searchBar
+            ScrollViewReader { scroll in
             ScrollView {
                 if monitor.cards.isEmpty {
                     Text("Copy something to see it here.").foregroundColor(.secondary).padding(.top, 60)
                 }
                 // Cards overlap like files in a drawer; hovering one opens a gap below it.
-                let shown = results.filter { $0.id != monitor.doomed }
+                let shown = visible
                 LazyVStack(spacing: -64) {
                     ForEach(shown) { card in
                         CardView(card: card, hovering: hover == card.id,
                                  togglePin: { monitor.togglePin(card.id) },
-                                 delete: { monitor.remove(card.id); feedback() },
+                                 delete: { monitor.remove([card.id]); feedback() },
                                  slot: (shown.count - 1 - (shown.firstIndex { $0.id == card.id } ?? 0)) % 3)
                             .offset(y: hover == card.id && !still ? -4 : 0)
                             .padding(.bottom, hover == card.id ? 70 : 0)
                             .onHover { inside in
+                                // Cards sliding under a still pointer mustn't steal the keyboard's choice.
+                                if NSEvent.mouseLocation == restingMouse { return }
                                 if inside { hover = card.id } else if hover == card.id { hover = nil }
                             }
                             .onTapGesture { use(card) }
@@ -104,7 +111,7 @@ struct DeckView: View {
                             }
                             .contextMenu {
                                 Button(card.pinned ? "Unpin" : "Pin") { monitor.togglePin(card.id) }
-                                Button("Delete") { monitor.remove(card.id); feedback() }
+                                Button("Delete") { monitor.remove([card.id]); feedback() }
                             }
                     }
                 }
@@ -112,14 +119,18 @@ struct DeckView: View {
                 .padding(.top, 6)
                 .animation(still ? nil : .spring(response: 0.28, dampingFraction: 0.72), value: hover)
             }
+            .onReceive(NotificationCenter.default.publisher(for: .rookMove)) { note in
+                if let step = note.object as? Int { move(step, scroll) }
+            }
+            }
             deleteZone
             Text("\(shortcuts.keys[0].label) to open").font(.caption2).foregroundColor(.secondary)
         }
         .padding(Theme.gap)
         .overlay(alignment: .bottom) {
-            if monitor.doomed != nil {
+            if !monitor.doomed.isEmpty {
                 HStack(spacing: 14) {
-                    Text("Card deleted")
+                    Text(monitor.doomed.count == 1 ? "Card deleted" : "\(monitor.doomed.count) cards deleted")
                     Button("Undo") { monitor.undo() }.buttonStyle(.plain).fontWeight(.bold)
                         .keyboardShortcut("z")
                 }
@@ -141,17 +152,30 @@ struct DeckView: View {
             .padding(.horizontal, 12).padding(.vertical, 8)
             .background(Color.primary.opacity(0.07), in: RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
             .focused($searching)
-            .onSubmit { if let first = results.first { use(first) } }
+            .onSubmit { if let card = visible.first(where: { $0.id == hover }) ?? visible.first { use(card) } }
+            .onChange(of: query) { _ in hover = nil }
         if monitor.queueing {
             Text("Copy items, then \(shortcuts.keys[1].label) pastes them in order. \(monitor.queue.count) waiting.")
                 .font(.caption).foregroundColor(Theme.accent)
         }
     }
 
+    private var visible: [Card] { results.filter { !monitor.doomed.contains($0.id) } }
+
+    /// Arrow keys pull out the next card and scroll it into view.
+    private func move(_ step: Int, _ scroll: ScrollViewProxy) {
+        let ids = visible.map(\.id)
+        guard !ids.isEmpty else { return }
+        let next = hover.flatMap { ids.firstIndex(of: $0) }.map { min(max($0 + step, 0), ids.count - 1) } ?? 0
+        restingMouse = NSEvent.mouseLocation
+        hover = ids[next]
+        withAnimation(still ? nil : .easeOut(duration: 0.15)) { scroll.scrollTo(ids[next]) }
+    }
+
     private var results: [Card] {
         if query.isEmpty { return monitor.cards }
         return monitor.cards.filter { card in
-            let text = card.kind == .secret || card.kind == .image
+            let text = card.kind == .secret || card.kind == .image || card.kind == .file
                 ? card.preview : String(decoding: card.data, as: UTF8.self)
             return text.localizedCaseInsensitiveContains(query)
         }
@@ -170,7 +194,7 @@ struct DeckView: View {
         .onDrop(of: [.utf8PlainText, .plainText, .image, .fileURL], isTargeted: $armed) { _ in
             guard let id = dragging else { return false }
             dragging = nil
-            DispatchQueue.main.async { monitor.remove(id); feedback() }
+            DispatchQueue.main.async { monitor.remove([id]); feedback() }
             return true
         }
     }
@@ -178,6 +202,11 @@ struct DeckView: View {
     private func provider(_ card: Card) -> NSItemProvider {
         if card.kind == .image {
             return card.file.flatMap { NSItemProvider(contentsOf: $0) } ?? NSItemProvider()
+        }
+        if card.kind == .file {
+            // SwiftUI drags one item, so this is the first file.
+            let first = String(decoding: card.data, as: UTF8.self).split(separator: "\n").first
+            return first.flatMap { URL(string: String($0)) }.flatMap { NSItemProvider(contentsOf: $0) } ?? NSItemProvider()
         }
         return NSItemProvider(object: String(decoding: card.data, as: UTF8.self) as NSString)
     }

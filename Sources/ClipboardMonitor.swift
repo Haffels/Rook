@@ -3,7 +3,7 @@ import Combine
 import CryptoKit
 import ImageIO
 
-enum Kind { case text, code, color, url, image, secret }
+enum Kind { case text, code, color, url, image, secret, file }
 
 /// Bytes we own, so they can really be overwritten.
 final class Secret {
@@ -26,6 +26,8 @@ struct Card: Identifiable {
     var secret: Secret?
     var file: URL?
     var imageType: NSPasteboard.PasteboardType?
+    /// Rich text and HTML versions, so formatting survives.
+    var formats: [NSPasteboard.PasteboardType: Data] = [:]
     var pinned = false
     var expires: Date?
     var data: Data { secret?.data ?? file.flatMap { try? Data(contentsOf: $0) } ?? Data() }
@@ -36,7 +38,7 @@ final class ClipboardMonitor: ObservableObject {
     @Published private(set) var cards: [Card] = []
     @Published var queueing = false { didSet { queue = [] } }
     @Published private(set) var queue: [UUID] = []
-    @Published private(set) var doomed: UUID?
+    @Published private(set) var doomed: Set<UUID> = []
     private var doom: DispatchWorkItem?
     private let board = NSPasteboard.general
     private var lastCount = NSPasteboard.general.changeCount
@@ -47,10 +49,14 @@ final class ClipboardMonitor: ObservableObject {
         try? FileManager.default.removeItem(at: dir)
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true,
                                                  attributes: [.posixPermissions: 0o700])
-        let t = Timer(timeInterval: 0.5, repeats: true) { [weak self] _ in self?.poll() }
-        t.tolerance = 0.2 // lets macOS coalesce wakeups
+        let t = Timer(timeInterval: 0.1, repeats: true) { [weak self] _ in self?.poll() }
+        t.tolerance = 0.03 // lets macOS coalesce wakeups
         RunLoop.main.add(t, forMode: .common)
         timer = t
+        for s in (UserDefaults.standard.stringArray(forKey: "filePins") ?? []).reversed() {
+            add(Data(s.utf8), imageType: nil, files: true)
+            if let card = cards.first(where: { !$0.pinned }) { togglePin(card.id) }
+        }
         for s in (UserDefaults.standard.stringArray(forKey: "pins") ?? []).reversed() {
             add(Data(s.utf8), imageType: nil)
             if let card = cards.first(where: { !$0.pinned }) { togglePin(card.id) }
@@ -65,8 +71,15 @@ final class ClipboardMonitor: ObservableObject {
         // Respect password managers.
         let skip = ["org.nspasteboard.ConcealedType", "org.nspasteboard.TransientType"]
         if board.types?.contains(where: { skip.contains($0.rawValue) }) == true { return }
-        if let s = board.string(forType: .string), !s.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-            add(Data(s.utf8), imageType: nil)
+        // Files first: Finder also puts their names on the clipboard as text.
+        if let d = copiedFiles() {
+            add(d, imageType: nil, files: true)
+        } else if let s = board.string(forType: .string), !s.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            var formats: [NSPasteboard.PasteboardType: Data] = [:]
+            for type in [NSPasteboard.PasteboardType.rtf, .html] {
+                if let d = board.data(forType: type), d.count <= 1_000_000 { formats[type] = d }
+            }
+            add(Data(s.utf8), imageType: nil, formats: formats)
         } else {
             for type in [NSPasteboard.PasteboardType.png, .tiff] {
                 if let d = board.data(forType: type) { add(d, imageType: type); break }
@@ -74,14 +87,30 @@ final class ClipboardMonitor: ObservableObject {
         }
     }
 
-    private func add(_ d: Data, imageType: NSPasteboard.PasteboardType?) {
+    /// The copied files as one file URL per line, or nil if there are none.
+    private func copiedFiles() -> Data? {
+        let urls = board.readObjects(forClasses: [NSURL.self],
+                                     options: [.urlReadingFileURLsOnly: true]) as? [URL] ?? []
+        if urls.isEmpty { return nil }
+        // filePathURL turns Finder's ID-style references into ordinary paths.
+        return Data(urls.map { (($0 as NSURL).filePathURL ?? $0).absoluteString }.joined(separator: "\n").utf8)
+    }
+
+    private func urls(in d: Data) -> [URL] {
+        String(decoding: d, as: UTF8.self).split(separator: "\n").compactMap { URL(string: String($0)) }
+    }
+
+    private func add(_ d: Data, imageType: NSPasteboard.PasteboardType?,
+                     formats: [NSPasteboard.PasteboardType: Data] = [:], files: Bool = false) {
         let digest = Data(SHA256.hash(data: d))
-        if let i = cards.firstIndex(where: { $0.digest == digest }) { let old = cards.remove(at: i)
-            if old.id == doomed { undo() }
+        if let i = cards.firstIndex(where: { $0.digest == digest }) { var old = cards.remove(at: i)
+            if old.kind != .secret { old.formats = formats }
+            doomed.remove(old.id)
             if queueing { queue.append(old.id) }
             insert(old)
             return }
-        let (kind, preview) = imageType == nil ? classify(String(decoding: d, as: UTF8.self)) : (.image, "Image")
+        let (kind, preview): (Kind, String) = files ? (.file, urls(in: d).map(\.lastPathComponent).joined(separator: "\n"))
+            : imageType == nil ? classify(String(decoding: d, as: UTF8.self)) : (.image, "Image")
         var card = Card(digest: digest, kind: kind, preview: preview, imageType: imageType)
         if imageType != nil || d.count > 32_768 {
             var url = dir.appendingPathComponent(UUID().uuidString)
@@ -92,6 +121,7 @@ final class ClipboardMonitor: ObservableObject {
         } else {
             card.secret = Secret(d)
         }
+        if kind != .secret { card.formats = formats }
         if queueing { queue.append(card.id) }
         insert(card)
     }
@@ -132,7 +162,11 @@ final class ClipboardMonitor: ObservableObject {
         let d = card.data
         board.clearContents()
         if let t = card.imageType { board.setData(d, forType: t) }
-        else { board.setString(String(decoding: d, as: UTF8.self), forType: .string) }
+        else if card.kind == .file { board.writeObjects(urls(in: d).map { $0 as NSURL }) }
+        else {
+            board.setString(String(decoding: d, as: UTF8.self), forType: .string)
+            card.formats.forEach { board.setData($0.value, forType: $0.key) }
+        }
         lastCount = board.changeCount
     }
 
@@ -144,10 +178,11 @@ final class ClipboardMonitor: ObservableObject {
         savePins()
     }
 
-    /// Hides a card at once, but only destroys it after the undo window.
-    func remove(_ id: UUID) {
+    /// Hides cards at once, but only destroys them after the undo window.
+    func remove(_ ids: [UUID]) {
+        guard !ids.isEmpty else { return }
         commit()
-        doomed = id
+        doomed = Set(ids)
         let work = DispatchWorkItem { [weak self] in self?.commit() }
         doom = work
         DispatchQueue.main.asyncAfter(deadline: .now() + 4, execute: work)
@@ -155,19 +190,19 @@ final class ClipboardMonitor: ObservableObject {
 
     func undo() {
         doom?.cancel()
-        doomed = nil
+        doomed = []
     }
 
     func commit() {
         doom?.cancel()
-        if let id = doomed { shred(id) }
-        doomed = nil
+        doomed.forEach(shred)
+        doomed = []
     }
 
     func shred(_ id: UUID) {
         guard let i = cards.firstIndex(where: { $0.id == id }) else { return }
         let card = cards.remove(at: i)
-        let current = card.imageType.flatMap { board.data(forType: $0) }
+        let current = card.kind == .file ? copiedFiles() : card.imageType.flatMap { board.data(forType: $0) }
             ?? board.string(forType: .string).map { Data($0.utf8) }
         if let current, Data(SHA256.hash(data: current)) == card.digest {
             board.clearContents()
@@ -180,17 +215,19 @@ final class ClipboardMonitor: ObservableObject {
     func nextQueued() -> Card? {
         while !queue.isEmpty {
             let id = queue.removeFirst()
-            if id != doomed, let card = cards.first(where: { $0.id == id }) { return card }
+            if !doomed.contains(id), let card = cards.first(where: { $0.id == id }) { return card }
         }
         return nil
     }
 
     private func savePins() {
-        let pins = cards.filter { $0.pinned && $0.kind != .secret && $0.imageType == nil }
+        let pins = cards.filter { $0.pinned && $0.kind != .secret && $0.kind != .file && $0.imageType == nil }
         UserDefaults.standard.set(pins.map { String(decoding: $0.data, as: UTF8.self) }, forKey: "pins")
+        let files = cards.filter { $0.pinned && $0.kind == .file }
+        UserDefaults.standard.set(files.map { String(decoding: $0.data, as: UTF8.self) }, forKey: "filePins")
     }
 
-    func clearUnpinned() { cards.filter { !$0.pinned }.forEach { shred($0.id) } }
+    func clearUnpinned() { remove(cards.filter { !$0.pinned && !doomed.contains($0.id) }.map(\.id)) }
     func wipeAll() { cards.forEach(destroy); cards = [] }
 
     private func destroy(_ card: Card) {

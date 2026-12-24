@@ -9,7 +9,7 @@ macOS Tahoe added clipboard history to Spotlight. It is off until you turn it on
 ## Features
 
 - Holds up to 128 pieces of text and images. Copying something again moves it back to the top.
-- Colour-codes the tabs for text, code, links, images, colours and keys. Images show a preview and hex colours show a swatch.
+- Colour-codes the tabs for text, code, links, images, colours, keys and files. Images show a preview and hex colours show a swatch.
 - Files your items like cards in a drawer. Hover to pull one up.
 - Follows your Mac’s light or dark mode.
 - Can open at login, from the gear menu.
@@ -42,10 +42,11 @@ You can also open Package.swift in Xcode and press Run.
 
 | To do this | Do this |
 | --- | --- |
-| Open or close the panel | Command-Shift-V, or click the menu bar icon |
+| Open or close the panel | Control-Shift-V, or click the menu bar icon |
 | Close it | Escape, or click anywhere else |
 | Copy an item | Click it |
-| Copy the top search result | Return |
+| Move through the cards | Up and Down arrows |
+| Copy the selected card, or the top one | Return |
 | Pin or unpin | Hover and click the pin, or right-click |
 | Delete | Hover and click the bin, right-click, or drag to the bottom bar |
 | Undo a delete | Click Undo or press Command-Z within 4 seconds |
@@ -53,7 +54,7 @@ You can also open Package.swift in Xcode and press Run.
 
 To change either shortcut, choose Change shortcuts in the gear menu, click it and press the new keys. Each needs Command, Control or Option. Escape cancels. The shortcuts listed here are the defaults.
 
-The gear menu also turns the delete sound on and off, turns on pasting straight after you click, clears everything unpinned, and quits.
+The gear menu also turns the delete sound on and off, turns on pasting straight after you click, clears everything unpinned (with the same 4-second undo), and quits.
 
 ### Paste queue
 
@@ -81,9 +82,9 @@ Pasting for you (the paste queue, and paste after click) needs Accessibility acc
 
 ## Limitations
 
-- Text and images only. Formatting is dropped, and copying a file in Finder saves its name, not the file.
-- The clipboard is checked twice a second, so two copies made within half a second can be missed.
-- With the default shortcut, Command-Shift-V no longer does Paste and Match Style in other apps.
+- Keeps text, images and files. Rich text and HTML formatting is kept until you quit, but not saved with pins. Other app-specific formats are dropped.
+- A file item points to the original, so moving or deleting the file breaks it. Dragging an item with several files takes only the first.
+- The clipboard is checked ten times a second, so two copies made within about a tenth of a second can be missed.
 
 ## Code
 
@@ -95,3 +96,7 @@ Pasting for you (the paste queue, and paste after click) needs Accessibility acc
 | Sources/CardView.swift | A single card and the colours |
 | Sources/Shortcuts.swift | Saving and recording keyboard shortcuts |
 | build.sh | Builds and signs the .app |
+
+## Versions
+
+The version number is set in `Info.plist`. A major release adds 1 (2.0.00), a major bug fix adds 0.1 (1.1.00) and a minor tweak adds 0.01 (1.0.02).

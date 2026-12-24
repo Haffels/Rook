@@ -8,7 +8,7 @@ final class Shortcuts: ObservableObject {
     struct Key: Codable { let code: UInt32; let mods: UInt32; let label: String }
 
     @Published private(set) var keys = [
-        Key(code: UInt32(kVK_ANSI_V), mods: UInt32(cmdKey | shiftKey), label: "⇧⌘V"),
+        Key(code: UInt32(kVK_ANSI_V), mods: UInt32(controlKey | shiftKey), label: "⌃⇧V"),
         Key(code: UInt32(kVK_ANSI_V), mods: UInt32(controlKey | optionKey), label: "⌃⌥V"),
     ]
     /// Which shortcut is waiting for new keys. The hot keys are off meanwhile.

@@ -32,6 +32,7 @@ struct CardView: View {
         case .url: return "link"
         case .image: return "photo"
         case .secret: return "key"
+        case .file: return "doc"
         }
     }
 
@@ -43,6 +44,7 @@ struct CardView: View {
         case .url: return "Link"
         case .image: return "Image"
         case .secret: return "Key"
+        case .file: return "File"
         }
     }
 
@@ -54,6 +56,7 @@ struct CardView: View {
         case .url: return Color(hex: "#2F63E0")
         case .image: return Color(hex: "#0F7F73")
         case .secret: return Color(hex: "#B45309")
+        case .file: return Color(hex: "#3F7D2C")
         }
     }
 
