@@ -1,0 +1,91 @@
+# Bounty Hunter Clipboard
+
+A clipboard history app for the Mac menu bar. It keeps the last 128 things you copied, lets you search and pin them, and deletes anything that looks like an API key after ten minutes.
+
+## Why
+
+macOS Tahoe added clipboard history to Spotlight. It is off until you turn it on, it keeps items for seven days at most, and you cannot pin anything. I wanted somewhere to keep the things I reuse, a way to paste several items in order, and more care taken with keys.
+
+## Features
+
+- Holds up to 128 pieces of text and images. Copying something again moves it back to the top.
+- Gives text, code, links, images and keys their own icons. Hex colours show as a swatch.
+- Search starts as soon as the panel opens.
+- Pinned items stay at the top and are never pushed out by new ones.
+- Drag an item into another app, or onto the bar at the bottom to delete it.
+- A paste queue for filling in forms and moving several things at once.
+- Skips anything a password manager marks as concealed or temporary.
+
+## Requirements
+
+- macOS 13 or later
+- Xcode 15 or later to build it
+
+The Liquid Glass background needs macOS 26 and a build made with Xcode 26. Otherwise you get the standard blurred background.
+
+## Install
+
+```sh
+git clone https://github.com/YOUR-USERNAME/BountyHunterClipboard.git
+cd BountyHunterClipboard
+./build.sh
+open BountyHunterClipboard.app
+```
+
+There is no Dock icon or main window. Look for the clipboard icon in the menu bar. To keep the app, move it to your Applications folder. To start it at login, add it under System Settings > General > Login Items.
+
+You can also open Package.swift in Xcode and press Run.
+
+## Using it
+
+| To do this | Do this |
+| --- | --- |
+| Open or close the panel | Command-Shift-V, or click the menu bar icon |
+| Close it | Escape, or click anywhere else |
+| Copy an item | Click it |
+| Copy the top search result | Return |
+| Pin or unpin | Hover and click the pin, or right-click |
+| Delete | Hover and click the bin, right-click, or drag to the bottom bar |
+| Paste the next queued item | Control-Option-V |
+
+The gear menu turns the delete sound on and off, turns on pasting straight after you click, clears everything unpinned, and quits.
+
+### Paste queue
+
+Click the list button at the top. Copy what you need, in the order you want it, then press Control-Option-V once for each item. The queue turns itself off after the last one.
+
+### API keys
+
+If you copy a single token that starts like a common key (sk-, sk_, ghp_, github_pat_, xoxa-, xoxb-, xoxp-, AKIA, AIza or eyJ), it is shown masked with a countdown. After ten minutes it is deleted, and cleared from the system clipboard if it is still there. Pin it if you want to keep it.
+
+This is simple pattern matching. It will not spot passwords or keys in other formats.
+
+## Permissions
+
+Keeping history needs no setup. If macOS asks whether the app can read the clipboard, allow it, or the list will stay empty.
+
+Pasting for you (the paste queue, and paste after click) needs Accessibility access, under System Settings > Privacy & Security > Accessibility. The build script signs the app locally, so macOS may forget this after you rebuild. Remove the app from that list and add it again.
+
+## Privacy
+
+- The app makes no network requests.
+- History is held in memory and goes when you quit, apart from pins.
+- Pinned text is saved unencrypted in the app preferences so it survives a restart. Pinned images and detected keys are not saved.
+- Images, and text over 32 KB, are written to a temporary folder. It is wiped when you quit and emptied again at the next launch.
+- Deleting is best effort. Other apps may have their own copy, and an SSD does not guarantee that old data is overwritten. If Spotlight clipboard history is on, it keeps a separate copy that this app cannot touch.
+
+## Limitations
+
+- Text and images only. Formatting is dropped, and copying a file in Finder saves its name, not the file.
+- The clipboard is checked twice a second, so two copies made within half a second can be missed.
+- While the app is running, Command-Shift-V no longer does Paste and Match Style in other apps.
+
+## Code
+
+| File | What is in it |
+| --- | --- |
+| Sources/AppDelegate.swift | Menu bar icon, panel, shortcuts and pasting |
+| Sources/ClipboardMonitor.swift | Watching the clipboard, sorting by type, history and deletion |
+| Sources/DeckView.swift | The panel, search, delete bar and animation |
+| Sources/CardView.swift | A single row |
+| build.sh | Builds and signs the .app |

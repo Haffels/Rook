@@ -1,0 +1,184 @@
+import AppKit
+import Combine
+import CryptoKit
+import ImageIO
+
+enum Kind { case text, code, color, url, image, secret }
+
+/// Bytes we own, so they can really be overwritten.
+final class Secret {
+    private let buffer: UnsafeMutableRawBufferPointer
+    init(_ d: Data) {
+        buffer = .allocate(byteCount: d.count, alignment: 1)
+        buffer.copyBytes(from: d)
+    }
+    var data: Data { Data(buffer) }
+    func wipe() { if let p = buffer.baseAddress { _ = memset_s(p, buffer.count, 0, buffer.count) } }
+    deinit { wipe(); buffer.deallocate() }
+}
+
+struct Card: Identifiable {
+    let id = UUID()
+    let digest: Data
+    let kind: Kind
+    let preview: String
+    var thumb: NSImage?
+    var secret: Secret?
+    var file: URL?
+    var imageType: NSPasteboard.PasteboardType?
+    var pinned = false
+    var expires: Date?
+    var data: Data { secret?.data ?? file.flatMap { try? Data(contentsOf: $0) } ?? Data() }
+}
+
+final class ClipboardMonitor: ObservableObject {
+    static let cap = 128
+    @Published private(set) var cards: [Card] = []
+    @Published var queueing = false { didSet { queue = [] } }
+    @Published private(set) var queue: [UUID] = []
+    private let board = NSPasteboard.general
+    private var lastCount = NSPasteboard.general.changeCount
+    private var timer: Timer?
+    private let dir = FileManager.default.temporaryDirectory.appendingPathComponent("BountyHunter")
+
+    init() {
+        try? FileManager.default.removeItem(at: dir)
+        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true,
+                                                 attributes: [.posixPermissions: 0o700])
+        let t = Timer(timeInterval: 0.5, repeats: true) { [weak self] _ in self?.poll() }
+        t.tolerance = 0.2 // lets macOS coalesce wakeups
+        RunLoop.main.add(t, forMode: .common)
+        timer = t
+        for s in (UserDefaults.standard.stringArray(forKey: "pins") ?? []).reversed() {
+            add(Data(s.utf8), imageType: nil)
+            if let card = cards.first(where: { !$0.pinned }) { togglePin(card.id) }
+        }
+    }
+
+    private func poll() {
+        let now = Date()
+        cards.filter { !$0.pinned && ($0.expires ?? .distantFuture) < now }.forEach { shred($0.id) }
+        guard board.changeCount != lastCount else { return }
+        lastCount = board.changeCount
+        // Respect password managers.
+        let skip = ["org.nspasteboard.ConcealedType", "org.nspasteboard.TransientType"]
+        if board.types?.contains(where: { skip.contains($0.rawValue) }) == true { return }
+        if let s = board.string(forType: .string), !s.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            add(Data(s.utf8), imageType: nil)
+        } else {
+            for type in [NSPasteboard.PasteboardType.png, .tiff] {
+                if let d = board.data(forType: type) { add(d, imageType: type); break }
+            }
+        }
+    }
+
+    private func add(_ d: Data, imageType: NSPasteboard.PasteboardType?) {
+        let digest = Data(SHA256.hash(data: d))
+        if let i = cards.firstIndex(where: { $0.digest == digest }) { let old = cards.remove(at: i)
+            if queueing { queue.append(old.id) }
+            insert(old)
+            return }
+        let (kind, preview) = imageType == nil ? classify(String(decoding: d, as: UTF8.self)) : (.image, "Image")
+        var card = Card(digest: digest, kind: kind, preview: preview, imageType: imageType)
+        if imageType != nil || d.count > 32_768 {
+            var url = dir.appendingPathComponent(UUID().uuidString)
+            if let t = imageType { url.appendPathExtension(t == .png ? "png" : "tiff") }
+            guard (try? d.write(to: url)) != nil else { return }
+            card.file = url
+            if imageType != nil { card.thumb = thumbnail(d) }
+        } else {
+            card.secret = Secret(d)
+        }
+        if queueing { queue.append(card.id) }
+        insert(card)
+    }
+
+    private func classify(_ s: String) -> (Kind, String) {
+        let t = s.trimmingCharacters(in: .whitespacesAndNewlines)
+        func matches(_ pattern: String) -> Bool { t.range(of: pattern, options: .regularExpression) != nil }
+        if matches("^#([0-9A-Fa-f]{3}|[0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})$") { return (.color, t) }
+        if matches("^(sk-|sk_|ghp_|github_pat_|xox[bap]-|AKIA|AIza|eyJ)[A-Za-z0-9_.\\-]{10,}$") {
+            return (.secret, String(t.prefix(4)) + "••••••••••••")
+        }
+        if !t.contains(where: \.isWhitespace), let u = URL(string: t),
+           u.scheme == "http" || u.scheme == "https", let host = u.host {
+            return (.url, String((host + u.path).prefix(160)))
+        }
+        let code = matches("(?m)([{}]|;$|=>|</|^\\s*(func|def|class|import|const|let|var|#include)\\b)")
+        return (code ? .code : .text, String(t.prefix(160)))
+    }
+
+    private func thumbnail(_ d: Data) -> NSImage? {
+        let options = [kCGImageSourceCreateThumbnailFromImageAlways: true,
+                       kCGImageSourceThumbnailMaxPixelSize: 160] as CFDictionary
+        guard let source = CGImageSourceCreateWithData(d as CFData, nil),
+              let image = CGImageSourceCreateThumbnailAtIndex(source, 0, options) else { return nil }
+        return NSImage(cgImage: image, size: .zero)
+    }
+
+    private func insert(_ card: Card) {
+        var card = card
+        if card.kind == .secret { card.expires = Date().addingTimeInterval(600) }
+        cards.insert(card, at: card.pinned ? 0 : cards.firstIndex { !$0.pinned } ?? cards.count)
+        while cards.count > Self.cap, let i = cards.lastIndex(where: { !$0.pinned }) {
+            destroy(cards.remove(at: i))
+        }
+    }
+
+    func copy(_ card: Card) {
+        let d = card.data
+        board.clearContents()
+        if let t = card.imageType { board.setData(d, forType: t) }
+        else { board.setString(String(decoding: d, as: UTF8.self), forType: .string) }
+        lastCount = board.changeCount
+    }
+
+    func togglePin(_ id: UUID) {
+        guard let i = cards.firstIndex(where: { $0.id == id }) else { return }
+        var card = cards.remove(at: i)
+        card.pinned.toggle()
+        insert(card)
+        savePins()
+    }
+
+    func shred(_ id: UUID) {
+        guard let i = cards.firstIndex(where: { $0.id == id }) else { return }
+        let card = cards.remove(at: i)
+        let current = card.imageType.flatMap { board.data(forType: $0) }
+            ?? board.string(forType: .string).map { Data($0.utf8) }
+        if let current, Data(SHA256.hash(data: current)) == card.digest {
+            board.clearContents()
+            lastCount = board.changeCount
+        }
+        destroy(card)
+        if card.pinned { savePins() }
+    }
+
+    func nextQueued() -> Card? {
+        while !queue.isEmpty {
+            let id = queue.removeFirst()
+            if let card = cards.first(where: { $0.id == id }) { return card }
+        }
+        return nil
+    }
+
+    private func savePins() {
+        let pins = cards.filter { $0.pinned && $0.kind != .secret && $0.imageType == nil }
+        UserDefaults.standard.set(pins.map { String(decoding: $0.data, as: UTF8.self) }, forKey: "pins")
+    }
+
+    func clearUnpinned() { cards.filter { !$0.pinned }.forEach { shred($0.id) } }
+    func wipeAll() { cards.forEach(destroy); cards = [] }
+
+    private func destroy(_ card: Card) {
+        card.secret?.wipe()
+        guard let file = card.file else { return }
+        if let h = try? FileHandle(forWritingTo: file), let size = try? h.seekToEnd() {
+            try? h.seek(toOffset: 0)
+            try? h.write(contentsOf: Data(count: Int(size)))
+            try? h.synchronize()
+            try? h.close()
+        }
+        try? FileManager.default.removeItem(at: file)
+    }
+}
