@@ -113,7 +113,7 @@ final class ClipboardMonitor: ObservableObject {
 
     private func thumbnail(_ d: Data) -> NSImage? {
         let options = [kCGImageSourceCreateThumbnailFromImageAlways: true,
-                       kCGImageSourceThumbnailMaxPixelSize: 160] as CFDictionary
+                       kCGImageSourceThumbnailMaxPixelSize: 600] as CFDictionary
         guard let source = CGImageSourceCreateWithData(d as CFData, nil),
               let image = CGImageSourceCreateThumbnailAtIndex(source, 0, options) else { return nil }
         return NSImage(cgImage: image, size: .zero)

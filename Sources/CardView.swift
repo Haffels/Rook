@@ -46,48 +46,80 @@ struct CardView: View {
         }
     }
 
+    private var tint: Color {
+        switch card.kind {
+        case .text: return Color(hex: "#5B6472")
+        case .code: return Color(hex: "#7C4DDB")
+        case .color: return Color(hex: "#C2367A")
+        case .url: return Color(hex: "#2F63E0")
+        case .image: return Color(hex: "#0F7F73")
+        case .secret: return Color(hex: "#B45309")
+        }
+    }
+
+    /// Which of the three drawer positions this card's tab sits in.
+    var slot = 0
+
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack(spacing: 8) {
-                icon.frame(width: 22, height: 22)
-                Text(title).font(.system(size: 13, weight: .bold))
-                Spacer()
-                if hovering {
-                    Button(action: delete) { Image(systemName: "trash") }
-                }
-                if hovering || card.pinned {
-                    Button(action: togglePin) { Image(systemName: card.pinned ? "pin.fill" : "pin") }
-                        .foregroundColor(card.pinned ? Theme.accent : .secondary)
-                }
+        VStack(spacing: -Theme.radius) {
+            HStack(spacing: 6) {
+                Image(systemName: symbol).font(.system(size: 11, weight: .semibold))
+                Text(title).font(.system(size: 12, weight: .semibold))
             }
-            Text(card.preview)
-                .font(.system(size: 13, design: card.kind == .code || card.kind == .color ? .monospaced : .default))
-                .lineLimit(3)
-                .frame(maxWidth: .infinity, alignment: .leading)
-            if let expires = card.expires, !card.pinned {
-                Text("Deletes in \(expires, style: .timer)").font(.caption).foregroundColor(Theme.accent)
+            .padding(.horizontal, 10)
+            .frame(width: 92, height: 26 + Theme.radius, alignment: .leading)
+            .padding(.bottom, Theme.radius / 2)
+            .frame(height: 26 + Theme.radius)
+            .foregroundColor(.white)
+            .background(tint, in: RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
+            .padding(.leading, CGFloat(slot) * 96)
+            .frame(maxWidth: .infinity, alignment: .leading)
+
+            VStack(alignment: .leading, spacing: 6) {
+                if let thumb = card.thumb {
+                    // The clear layer sets the size, so a wide or tall picture can't stretch the card.
+                    Color.clear
+                        .overlay(Image(nsImage: thumb).resizable().scaledToFill())
+                        .clipShape(RoundedRectangle(cornerRadius: 4, style: .continuous))
+                        .contentShape(Rectangle())
+                } else {
+                    Text(card.preview)
+                        .font(.system(size: 13, design: card.kind == .code || card.kind == .color ? .monospaced : .default))
+                        .lineLimit(3)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    Spacer(minLength: 0)
+                }
+                HStack(spacing: 10) {
+                    if card.kind == .color {
+                        RoundedRectangle(cornerRadius: 4).fill(Color(hex: card.preview)).frame(width: 40, height: 14)
+                    }
+                    if let expires = card.expires, !card.pinned {
+                        Text("Deletes in \(expires, style: .timer)").font(.caption).foregroundColor(Theme.accent)
+                    }
+                    Spacer()
+                    if hovering {
+                        Button(action: delete) { Image(systemName: "trash") }
+                    }
+                    if hovering || card.pinned {
+                        Button(action: togglePin) { Image(systemName: card.pinned ? "pin.fill" : "pin") }
+                            .foregroundColor(card.pinned ? Theme.accent : .secondary)
+                    }
+                }
+                .frame(height: 14)
             }
+            .padding(12)
+            .frame(height: 100)
+            .background(surface)
         }
         .buttonStyle(.plain)
-        .padding(12)
-        .background(Theme.card, in: RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: Theme.radius, style: .continuous)
-            .stroke(Color.primary.opacity(hovering ? 0.45 : 0.12)))
+        .shadow(color: .black.opacity(0.12), radius: 4, y: -2)
         .contentShape(Rectangle())
     }
 
-    @ViewBuilder private var icon: some View {
-        let tile = RoundedRectangle(cornerRadius: 5, style: .continuous)
-        if card.kind == .color {
-            tile.fill(Color(hex: card.preview))
-        } else if let thumb = card.thumb {
-            tile.fill(Color.clear)
-                .overlay(Image(nsImage: thumb).resizable().scaledToFill())
-                .clipShape(tile)
-        } else {
-            tile.fill(Color.primary.opacity(0.08)).overlay(
-                Image(systemName: symbol).font(.system(size: 11, weight: .semibold)).foregroundColor(.primary))
-        }
+    private var surface: some View {
+        let shape = RoundedRectangle(cornerRadius: Theme.radius, style: .continuous)
+        return shape.fill(Theme.card)
+            .overlay(shape.stroke(hovering ? Theme.accent : Color.primary.opacity(0.14)))
     }
 }
 

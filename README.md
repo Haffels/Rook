@@ -9,8 +9,10 @@ macOS Tahoe added clipboard history to Spotlight. It is off until you turn it on
 ## Features
 
 - Holds up to 128 pieces of text and images. Copying something again moves it back to the top.
-- Gives text, code, links, images and keys their own icons. Hex colours show as a swatch.
-- Shows each item as a card, in light or dark to match your Mac.
+- Colour-codes the tabs for text, code, links, images, colours and keys. Images show a preview and hex colours show a swatch.
+- Files your items like cards in a drawer. Hover to pull one up.
+- Follows your Mac’s light or dark mode.
+- Can open at login, from the gear menu.
 - Search starts as soon as the panel opens.
 - Lets you change both keyboard shortcuts, and undo a delete.
 - Pinned items stay at the top and are never pushed out by new ones.
@@ -32,7 +34,7 @@ cd Rook
 open Rook.app
 ```
 
-There is no Dock icon or main window. Look for the rook icon in the menu bar. To keep the app, move it to your Applications folder. To start it at login, add it under System Settings > General > Login Items.
+There is no Dock icon or main window. Look for the rook icon in the menu bar. To keep the app, move it to your Applications folder. To start it at login, turn on Open at login in the gear menu.
 
 You can also open Package.swift in Xcode and press Run.
 

@@ -2,12 +2,15 @@ import AppKit
 import SwiftUI
 import QuartzCore
 import UniformTypeIdentifiers
+import ServiceManagement
 
 struct DeckView: View {
     @ObservedObject var monitor: ClipboardMonitor
     let use: (Card) -> Void
     @ObservedObject private var shortcuts = Shortcuts.shared
     @State private var editing = false
+    @Environment(\.accessibilityReduceMotion) private var still
+    @State private var atLogin = SMAppService.mainApp.status == .enabled
     @AppStorage("sound") private var sound = true
     @AppStorage("paste") private var paste = false
     @State private var hover: UUID?
@@ -35,6 +38,13 @@ struct DeckView: View {
                     .foregroundColor(monitor.queueing ? Theme.accent : .secondary)
                     .help("Paste queue")
                 Menu {
+                    Toggle("Open at login", isOn: Binding(get: { atLogin }, set: { on in
+                        do {
+                            if on { try SMAppService.mainApp.register() }
+                            else { try SMAppService.mainApp.unregister() }
+                        } catch { NSLog("Open at login: %@", error.localizedDescription) }
+                        atLogin = SMAppService.mainApp.status == .enabled
+                    }))
                     Toggle("Delete sound", isOn: $sound)
                     Toggle("Paste after click", isOn: $paste)
                     Button(editing ? "Hide shortcuts" : "Change shortcuts…") {
@@ -74,11 +84,16 @@ struct DeckView: View {
                 if monitor.cards.isEmpty {
                     Text("Copy something to see it here.").foregroundColor(.secondary).padding(.top, 60)
                 }
-                LazyVStack(spacing: 10) {
-                    ForEach(results.filter { $0.id != monitor.doomed }) { card in
+                // Cards overlap like files in a drawer; hovering one opens a gap below it.
+                let shown = results.filter { $0.id != monitor.doomed }
+                LazyVStack(spacing: -64) {
+                    ForEach(shown) { card in
                         CardView(card: card, hovering: hover == card.id,
                                  togglePin: { monitor.togglePin(card.id) },
-                                 delete: { monitor.remove(card.id); feedback() })
+                                 delete: { monitor.remove(card.id); feedback() },
+                                 slot: (shown.count - 1 - (shown.firstIndex { $0.id == card.id } ?? 0)) % 3)
+                            .offset(y: hover == card.id && !still ? -4 : 0)
+                            .padding(.bottom, hover == card.id ? 70 : 0)
                             .onHover { inside in
                                 if inside { hover = card.id } else if hover == card.id { hover = nil }
                             }
@@ -93,6 +108,9 @@ struct DeckView: View {
                             }
                     }
                 }
+                .padding(.horizontal, 1)
+                .padding(.top, 6)
+                .animation(still ? nil : .spring(response: 0.28, dampingFraction: 0.72), value: hover)
             }
             deleteZone
             Text("\(shortcuts.keys[0].label) to open").font(.caption2).foregroundColor(.secondary)
