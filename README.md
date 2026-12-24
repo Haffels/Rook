@@ -1,4 +1,4 @@
-# Clipboard
+# Rook
 
 A clipboard history app for the Mac menu bar. It keeps the last 128 things you copied, lets you search and pin them, and deletes anything that looks like an API key after ten minutes.
 
@@ -10,7 +10,9 @@ macOS Tahoe added clipboard history to Spotlight. It is off until you turn it on
 
 - Holds up to 128 pieces of text and images. Copying something again moves it back to the top.
 - Gives text, code, links, images and keys their own icons. Hex colours show as a swatch.
+- Shows each item as a card, in light or dark to match your Mac.
 - Search starts as soon as the panel opens.
+- Lets you change both keyboard shortcuts, and undo a delete.
 - Pinned items stay at the top and are never pushed out by new ones.
 - Drag an item into another app, or onto the bar at the bottom to delete it.
 - A paste queue for filling in forms and moving several things at once.
@@ -21,18 +23,16 @@ macOS Tahoe added clipboard history to Spotlight. It is off until you turn it on
 - macOS 13 or later
 - Xcode 15 or later to build it
 
-The Liquid Glass background needs macOS 26 and a build made with Xcode 26. Otherwise you get the standard blurred background.
-
 ## Install
 
 ```sh
-git clone https://github.com/Haffels/Clipboard.git
-cd Clipboard
+git clone https://github.com/Haffels/Rook.git
+cd Rook
 ./build.sh
-open BountyHunterClipboard.app
+open Rook.app
 ```
 
-There is no Dock icon or main window. Look for the clipboard icon in the menu bar. To keep the app, move it to your Applications folder. To start it at login, add it under System Settings > General > Login Items.
+There is no Dock icon or main window. Look for the rook icon in the menu bar. To keep the app, move it to your Applications folder. To start it at login, add it under System Settings > General > Login Items.
 
 You can also open Package.swift in Xcode and press Run.
 
@@ -46,9 +46,12 @@ You can also open Package.swift in Xcode and press Run.
 | Copy the top search result | Return |
 | Pin or unpin | Hover and click the pin, or right-click |
 | Delete | Hover and click the bin, right-click, or drag to the bottom bar |
+| Undo a delete | Click Undo or press Command-Z within 4 seconds |
 | Paste the next queued item | Control-Option-V |
 
-The gear menu turns the delete sound on and off, turns on pasting straight after you click, clears everything unpinned, and quits.
+To change either shortcut, choose Change shortcuts in the gear menu, click it and press the new keys. Each needs Command, Control or Option. Escape cancels. The shortcuts listed here are the defaults.
+
+The gear menu also turns the delete sound on and off, turns on pasting straight after you click, clears everything unpinned, and quits.
 
 ### Paste queue
 
@@ -78,7 +81,7 @@ Pasting for you (the paste queue, and paste after click) needs Accessibility acc
 
 - Text and images only. Formatting is dropped, and copying a file in Finder saves its name, not the file.
 - The clipboard is checked twice a second, so two copies made within half a second can be missed.
-- While the app is running, Command-Shift-V no longer does Paste and Match Style in other apps.
+- With the default shortcut, Command-Shift-V no longer does Paste and Match Style in other apps.
 
 ## Code
 
@@ -87,5 +90,6 @@ Pasting for you (the paste queue, and paste after click) needs Accessibility acc
 | Sources/AppDelegate.swift | Menu bar icon, panel, shortcuts and pasting |
 | Sources/ClipboardMonitor.swift | Watching the clipboard, sorting by type, history and deletion |
 | Sources/DeckView.swift | The panel, search, delete bar and animation |
-| Sources/CardView.swift | A single row |
+| Sources/CardView.swift | A single card and the colours |
+| Sources/Shortcuts.swift | Saving and recording keyboard shortcuts |
 | build.sh | Builds and signs the .app |

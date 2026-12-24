@@ -6,6 +6,8 @@ import UniformTypeIdentifiers
 struct DeckView: View {
     @ObservedObject var monitor: ClipboardMonitor
     let use: (Card) -> Void
+    @ObservedObject private var shortcuts = Shortcuts.shared
+    @State private var editing = false
     @AppStorage("sound") private var sound = true
     @AppStorage("paste") private var paste = false
     @State private var hover: UUID?
@@ -24,33 +26,59 @@ struct DeckView: View {
     var body: some View {
         VStack(spacing: 10) {
             HStack {
-                Text("Clipboard").font(.headline)
+                Text("Rook").font(.system(size: 18, weight: .semibold))
                 Spacer()
                 Text("\(monitor.cards.count) of \(ClipboardMonitor.cap)")
                     .font(.caption.monospacedDigit()).foregroundColor(.secondary)
                 Button { monitor.queueing.toggle() } label: { Image(systemName: "list.number") }
                     .buttonStyle(.plain)
-                    .foregroundColor(monitor.queueing ? .accentColor : .secondary)
+                    .foregroundColor(monitor.queueing ? Theme.accent : .secondary)
                     .help("Paste queue")
                 Menu {
                     Toggle("Delete sound", isOn: $sound)
                     Toggle("Paste after click", isOn: $paste)
+                    Button(editing ? "Hide shortcuts" : "Change shortcuts…") {
+                        editing.toggle()
+                        shortcuts.recording = nil
+                    }
                     Button("Clear unpinned") { monitor.clearUnpinned() }
                     Divider()
                     Button("Quit") { NSApp.terminate(nil) }
                 } label: { Image(systemName: "gearshape") }
                     .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize()
             }
+            if editing {
+                VStack(spacing: 8) {
+                    ForEach(0..<2, id: \.self) { i in
+                        HStack {
+                            Text(i == 0 ? "Open Rook" : "Paste next")
+                            Spacer()
+                            Button(shortcuts.recording == i ? "Press keys…" : shortcuts.keys[i].label) {
+                                shortcuts.recording = i
+                            }
+                            .buttonStyle(.plain)
+                            .padding(.horizontal, 10).padding(.vertical, 5)
+                            .background(Color.primary.opacity(0.07),
+                                        in: RoundedRectangle(cornerRadius: 4, style: .continuous))
+                        }
+                    }
+                    if let message = shortcuts.message {
+                        Text(message).font(.caption).foregroundColor(Theme.accent)
+                    }
+                }
+                .padding(6).padding(.leading, 6)
+                .background(Theme.card, in: RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
+            }
             searchBar
             ScrollView {
                 if monitor.cards.isEmpty {
                     Text("Copy something to see it here.").foregroundColor(.secondary).padding(.top, 60)
                 }
-                LazyVStack(spacing: 2) {
-                    ForEach(results) { card in
+                LazyVStack(spacing: 10) {
+                    ForEach(results.filter { $0.id != monitor.doomed }) { card in
                         CardView(card: card, hovering: hover == card.id,
                                  togglePin: { monitor.togglePin(card.id) },
-                                 delete: { shred(card.id) })
+                                 delete: { monitor.remove(card.id); feedback() })
                             .onHover { inside in
                                 if inside { hover = card.id } else if hover == card.id { hover = nil }
                             }
@@ -61,28 +89,44 @@ struct DeckView: View {
                             }
                             .contextMenu {
                                 Button(card.pinned ? "Unpin" : "Pin") { monitor.togglePin(card.id) }
-                                Button("Delete") { shred(card.id) }
+                                Button("Delete") { monitor.remove(card.id); feedback() }
                             }
                     }
                 }
             }
             deleteZone
-            Text("⌘⇧V to open").font(.caption2).foregroundColor(.secondary)
+            Text("\(shortcuts.keys[0].label) to open").font(.caption2).foregroundColor(.secondary)
         }
-        .padding(12)
+        .padding(Theme.gap)
+        .overlay(alignment: .bottom) {
+            if monitor.doomed != nil {
+                HStack(spacing: 14) {
+                    Text("Card deleted")
+                    Button("Undo") { monitor.undo() }.buttonStyle(.plain).fontWeight(.bold)
+                        .keyboardShortcut("z")
+                }
+                .font(.system(size: 12))
+                .foregroundColor(Theme.desk)
+                .padding(.horizontal, 16).padding(.vertical, 9)
+                .background(Color.primary, in: RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
+                .padding(.bottom, 74)
+            }
+        }
+        .background(Theme.desk)
+        .clipShape(RoundedRectangle(cornerRadius: Theme.panelRadius, style: .continuous))
         .onAppear { DispatchQueue.main.async { searching = true } }
     }
 
     @ViewBuilder private var searchBar: some View {
         TextField("Search", text: $query)
             .textFieldStyle(.plain)
-            .padding(.horizontal, 12).padding(.vertical, 7)
-            .background(Color.primary.opacity(0.08), in: Capsule())
+            .padding(.horizontal, 12).padding(.vertical, 8)
+            .background(Color.primary.opacity(0.07), in: RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
             .focused($searching)
             .onSubmit { if let first = results.first { use(first) } }
         if monitor.queueing {
-            Text("Copy items, then ⌃⌥V pastes them in order. \(monitor.queue.count) waiting.")
-                .font(.caption).foregroundColor(.accentColor)
+            Text("Copy items, then \(shortcuts.keys[1].label) pastes them in order. \(monitor.queue.count) waiting.")
+                .font(.caption).foregroundColor(Theme.accent)
         }
     }
 
@@ -97,18 +141,18 @@ struct DeckView: View {
 
     private var deleteZone: some View {
         ZStack {
-            Capsule()
+            RoundedRectangle(cornerRadius: Theme.radius, style: .continuous)
                 .fill(armed ? Color.red.opacity(0.35) : Color.primary.opacity(0.07))
             Label(armed ? "Release to delete" : "Drag here to delete", systemImage: "trash")
                 .font(.caption).foregroundColor(armed ? .primary : .secondary)
             ShredEffect(trigger: shreds).allowsHitTesting(false)
         }
         .frame(height: 40)
-        .contentShape(Capsule())
+        .contentShape(Rectangle())
         .onDrop(of: [.utf8PlainText, .plainText, .image, .fileURL], isTargeted: $armed) { _ in
             guard let id = dragging else { return false }
             dragging = nil
-            DispatchQueue.main.async { shred(id) }
+            DispatchQueue.main.async { monitor.remove(id); feedback() }
             return true
         }
     }
@@ -120,10 +164,13 @@ struct DeckView: View {
         return NSItemProvider(object: String(decoding: card.data, as: UTF8.self) as NSString)
     }
 
-    private func shred(_ id: UUID) {
-        monitor.shred(id)
+    private func feedback() {
         shreds += 1
-        if sound { NSSound(named: "Pop")?.play() }
+        // afplay can go past full volume, which NSSound can't.
+        if sound {
+            _ = try? Process.run(URL(fileURLWithPath: "/usr/bin/afplay"),
+                                 arguments: ["-v", "1.6", "/System/Library/Sounds/Pop.aiff"])
+        }
     }
 }
 

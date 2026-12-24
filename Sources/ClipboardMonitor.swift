@@ -36,10 +36,12 @@ final class ClipboardMonitor: ObservableObject {
     @Published private(set) var cards: [Card] = []
     @Published var queueing = false { didSet { queue = [] } }
     @Published private(set) var queue: [UUID] = []
+    @Published private(set) var doomed: UUID?
+    private var doom: DispatchWorkItem?
     private let board = NSPasteboard.general
     private var lastCount = NSPasteboard.general.changeCount
     private var timer: Timer?
-    private let dir = FileManager.default.temporaryDirectory.appendingPathComponent("BountyHunter")
+    private let dir = FileManager.default.temporaryDirectory.appendingPathComponent("Rook")
 
     init() {
         try? FileManager.default.removeItem(at: dir)
@@ -75,6 +77,7 @@ final class ClipboardMonitor: ObservableObject {
     private func add(_ d: Data, imageType: NSPasteboard.PasteboardType?) {
         let digest = Data(SHA256.hash(data: d))
         if let i = cards.firstIndex(where: { $0.digest == digest }) { let old = cards.remove(at: i)
+            if old.id == doomed { undo() }
             if queueing { queue.append(old.id) }
             insert(old)
             return }
@@ -141,6 +144,26 @@ final class ClipboardMonitor: ObservableObject {
         savePins()
     }
 
+    /// Hides a card at once, but only destroys it after the undo window.
+    func remove(_ id: UUID) {
+        commit()
+        doomed = id
+        let work = DispatchWorkItem { [weak self] in self?.commit() }
+        doom = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + 4, execute: work)
+    }
+
+    func undo() {
+        doom?.cancel()
+        doomed = nil
+    }
+
+    func commit() {
+        doom?.cancel()
+        if let id = doomed { shred(id) }
+        doomed = nil
+    }
+
     func shred(_ id: UUID) {
         guard let i = cards.firstIndex(where: { $0.id == id }) else { return }
         let card = cards.remove(at: i)
@@ -157,7 +180,7 @@ final class ClipboardMonitor: ObservableObject {
     func nextQueued() -> Card? {
         while !queue.isEmpty {
             let id = queue.removeFirst()
-            if let card = cards.first(where: { $0.id == id }) { return card }
+            if id != doomed, let card = cards.first(where: { $0.id == id }) { return card }
         }
         return nil
     }

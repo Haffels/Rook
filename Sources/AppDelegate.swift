@@ -18,17 +18,39 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var item: NSStatusItem!
     private var panel: NSPanel?
     private var eventMonitors: [Any] = []
-    private var hotKey: EventHotKeyRef?
-    private var queueKey: EventHotKeyRef?
 
     func applicationDidFinishLaunching(_ n: Notification) {
         item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
-        item.button?.image = NSImage(systemSymbolName: "doc.on.clipboard", accessibilityDescription: "Clipboard")
+        item.button?.image = rookIcon()
         item.button?.target = self
         item.button?.action = #selector(toggle)
         registerHotKey()
     }
-    func applicationWillTerminate(_ n: Notification) { monitor.wipeAll() }
+    func applicationWillTerminate(_ n: Notification) {
+        monitor.commit()
+        monitor.wipeAll()
+    }
+
+    /// A template image, so macOS tints it for light and dark menu bars.
+    private func rookIcon() -> NSImage {
+        let image = NSImage(size: NSSize(width: 18, height: 18), flipped: true) { _ in
+            NSColor.black.setFill()
+            for x in [4.0, 7.75, 11.5] { NSRect(x: x, y: 2, width: 2.5, height: 3).fill() }
+            NSRect(x: 4, y: 4.5, width: 10, height: 2.5).fill()
+            let body = NSBezierPath()
+            body.move(to: NSPoint(x: 5.75, y: 7))
+            body.line(to: NSPoint(x: 12.25, y: 7))
+            body.line(to: NSPoint(x: 13, y: 13.5))
+            body.line(to: NSPoint(x: 5, y: 13.5))
+            body.close()
+            body.fill()
+            NSBezierPath(roundedRect: NSRect(x: 3.5, y: 13.5, width: 11, height: 2.5), xRadius: 0.75, yRadius: 0.75).fill()
+            return true
+        }
+        image.isTemplate = true
+        image.accessibilityDescription = "Rook"
+        return image
+    }
 
     @objc func toggle() { panel == nil ? show() : hide() }
 
@@ -46,7 +68,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let host = NSHostingView(rootView: root)
         host.frame = NSRect(x: 0, y: 0, width: 310, height: 460)
         host.sizingOptions = []
-        p.contentView = backdrop(host)
+        p.contentView = host
 
         let anchor = window.convertToScreen(button.convert(button.bounds, to: nil))
         let area = window.screen?.visibleFrame ?? anchor
@@ -58,6 +80,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         eventMonitors = [
             NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown]) { [weak self] _ in self?.hide() },
             NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] e in
+                if Shortcuts.shared.recording != nil {
+                    Shortcuts.shared.record(e)
+                    return nil
+                }
                 guard e.keyCode == UInt16(kVK_Escape) else { return e }
                 self?.hide()
                 return nil
@@ -65,27 +91,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         ].compactMap { $0 }
     }
 
-    /// Liquid Glass on macOS 26, the standard blur on anything older.
-    private func backdrop(_ content: NSView) -> NSView {
-        #if compiler(>=6.2)
-        if #available(macOS 26.0, *) {
-            let glass = NSGlassEffectView(frame: content.frame)
-            glass.cornerRadius = 22
-            glass.contentView = content
-            return glass
-        }
-        #endif
-        let blur = NSVisualEffectView(frame: content.frame)
-        blur.material = .popover
-        blur.state = .active
-        blur.wantsLayer = true
-        blur.layer?.cornerRadius = 16
-        blur.layer?.masksToBounds = true
-        blur.addSubview(content)
-        return blur
-    }
-
     private func hide() {
+        Shortcuts.shared.recording = nil
         eventMonitors.forEach { NSEvent.removeMonitor($0) }
         eventMonitors = []
         panel?.orderOut(nil)
@@ -131,10 +138,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             }
             return noErr
         }, 1, &spec, Unmanaged.passUnretained(self).toOpaque(), nil)
-        RegisterEventHotKey(UInt32(kVK_ANSI_V), UInt32(controlKey | optionKey),
-            EventHotKeyID(signature: 0x424E5459, id: 2), GetApplicationEventTarget(), 0, &queueKey)
-        let status = RegisterEventHotKey(UInt32(kVK_ANSI_V), UInt32(cmdKey | shiftKey),
-            EventHotKeyID(signature: 0x424E5459, id: 1), GetApplicationEventTarget(), 0, &hotKey)
-        if status != noErr { NSLog("Could not register ⌘⇧V (%d)", status) }
+        Shortcuts.shared.register()
     }
 }
