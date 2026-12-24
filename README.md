@@ -27,7 +27,7 @@ The Liquid Glass background needs macOS 26 and a build made with Xcode 26. Other
 
 ```sh
 git clone https://github.com/Haffels/Clipboard.git
-cd BountyHunterClipboard
+cd Clipboard
 ./build.sh
 open BountyHunterClipboard.app
 ```
