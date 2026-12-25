@@ -1,6 +1,7 @@
 import AppKit
 import SwiftUI
 import Carbon.HIToolbox
+import QuartzCore
 
 @main struct Main {
     @MainActor static func main() {
@@ -76,7 +77,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let area = window.screen?.visibleFrame ?? anchor
         let x = min(max(anchor.midX - 155, area.minX + 8), area.maxX - 318)
         p.setFrameTopLeftPoint(NSPoint(x: x, y: anchor.minY - 4))
+        let still = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+        let home = p.frame
+        if !still {
+            p.alphaValue = 0
+            p.setFrame(home.offsetBy(dx: 0, dy: 12), display: false)
+        }
         p.makeKeyAndOrderFront(nil)
+        if !still {
+            NSAnimationContext.runAnimationGroup { context in
+                context.duration = 0.22
+                context.timingFunction = CAMediaTimingFunction(controlPoints: 0.2, 0.9, 0.3, 1)
+                p.animator().alphaValue = 1
+                p.animator().setFrame(home, display: true)
+            }
+        }
         panel = p
 
         eventMonitors = [
@@ -102,7 +117,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         Shortcuts.shared.recording = nil
         eventMonitors.forEach { NSEvent.removeMonitor($0) }
         eventMonitors = []
-        panel?.orderOut(nil)
+        if let closing = panel {
+            closing.ignoresMouseEvents = true
+            // Short enough to be gone before an automatic paste is sent.
+            NSAnimationContext.runAnimationGroup({ context in
+                context.duration = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion ? 0 : 0.12
+                closing.animator().alphaValue = 0
+            }, completionHandler: { closing.orderOut(nil) })
+        }
         panel = nil
     }
 

@@ -116,7 +116,22 @@ struct CardView: View {
         }
         .buttonStyle(.plain)
         .shadow(color: .black.opacity(0.12), radius: 4, y: -2)
+        .overlay(alignment: .topLeading) {
+            if card.pinned {
+                thumbtack.padding(.leading, CGFloat(slot) * 96 + 76).offset(y: -5)
+            }
+        }
         .contentShape(Rectangle())
+    }
+
+    /// A red push pin seen from above, with a highlight and a shadow.
+    private var thumbtack: some View {
+        Circle()
+            .fill(RadialGradient(colors: [Color(hex: "#FF8A80"), Color(hex: "#D32F2F"), Color(hex: "#8E1B1B")],
+                                 center: UnitPoint(x: 0.35, y: 0.3), startRadius: 0, endRadius: 11))
+            .frame(width: 15, height: 15)
+            .shadow(color: .black.opacity(0.4), radius: 2, x: 2, y: 3)
+            .allowsHitTesting(false)
     }
 
     private var surface: some View {

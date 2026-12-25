@@ -49,7 +49,7 @@ struct DeckView: View {
                         } catch { NSLog("Open at login: %@", error.localizedDescription) }
                         atLogin = SMAppService.mainApp.status == .enabled
                     }))
-                    Toggle("Delete sound", isOn: $sound)
+                    Toggle("Sounds", isOn: $sound)
                     Toggle("Paste after click", isOn: $paste)
                     Button(editing ? "Hide shortcuts" : "Change shortcuts…") {
                         editing.toggle()
@@ -93,29 +93,40 @@ struct DeckView: View {
                 let shown = visible
                 LazyVStack(spacing: -64) {
                     ForEach(shown) { card in
+                        VStack(spacing: 10) {
+                        if card.id == shown.first(where: { !$0.pinned })?.id && shown.contains(where: \.pinned) {
+                            HStack(spacing: 8) {
+                                Text("Recent").font(.caption).foregroundColor(.secondary)
+                                Rectangle().fill(Color.primary.opacity(0.15)).frame(height: 1)
+                            }
+                        }
                         CardView(card: card, hovering: hover == card.id,
-                                 togglePin: { monitor.togglePin(card.id) },
+                                 togglePin: { pin(card) },
                                  delete: { monitor.remove([card.id]); feedback() },
                                  slot: (shown.count - 1 - (shown.firstIndex { $0.id == card.id } ?? 0)) % 3)
                             .offset(y: hover == card.id && !still ? -4 : 0)
-                            .padding(.bottom, hover == card.id ? 70 : 0)
+                            // The last pinned card stays fully out, leaving room for the divider.
+                            .padding(.bottom, hover == card.id || card.id == shown.last(where: \.pinned)?.id ? 70 : 0)
                             .onHover { inside in
                                 // Cards sliding under a still pointer mustn't steal the keyboard's choice.
                                 if NSEvent.mouseLocation == restingMouse { return }
                                 if inside { hover = card.id } else if hover == card.id { hover = nil }
                             }
-                            .onTapGesture { use(card) }
+                            .onTapGesture { pick(card) }
                             .onDrag {
                                 dragging = card.id
                                 return provider(card)
                             }
                             .contextMenu {
-                                Button(card.pinned ? "Unpin" : "Pin") { monitor.togglePin(card.id) }
+                                Button(card.pinned ? "Unpin" : "Pin") { pin(card) }
                                 Button("Delete") { monitor.remove([card.id]); feedback() }
                             }
+                        }
+                        .transition(.scale(scale: 0.92).combined(with: .opacity))
                     }
                 }
                 .padding(.horizontal, 1)
+                .animation(still ? nil : .spring(response: 0.35, dampingFraction: 0.8), value: shown.map(\.id))
                 .padding(.top, 6)
                 .animation(still ? nil : .spring(response: 0.28, dampingFraction: 0.72), value: hover)
             }
@@ -139,7 +150,16 @@ struct DeckView: View {
                 .padding(.horizontal, 16).padding(.vertical, 9)
                 .background(Color.primary, in: RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
                 .padding(.bottom, 74)
+                .transition(.move(edge: .bottom).combined(with: .opacity))
             }
+        }
+        .animation(still ? nil : .spring(response: 0.3, dampingFraction: 0.8), value: monitor.doomed)
+        .animation(still ? nil : .easeInOut(duration: 0.2), value: editing)
+        .animation(still ? nil : .easeInOut(duration: 0.2), value: monitor.queueing)
+        .onChange(of: hover) { id in
+            guard id != nil else { return }
+            play("Tink", volume: 0.15)
+            NSHapticFeedbackManager.defaultPerformer.perform(.alignment, performanceTime: .now)
         }
         .background(Theme.desk)
         .clipShape(RoundedRectangle(cornerRadius: Theme.panelRadius, style: .continuous))
@@ -152,7 +172,7 @@ struct DeckView: View {
             .padding(.horizontal, 12).padding(.vertical, 8)
             .background(Color.primary.opacity(0.07), in: RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
             .focused($searching)
-            .onSubmit { if let card = visible.first(where: { $0.id == hover }) ?? visible.first { use(card) } }
+            .onSubmit { if let card = visible.first(where: { $0.id == hover }) ?? visible.first { pick(card) } }
             .onChange(of: query) { _ in hover = nil }
         if monitor.queueing {
             Text("Copy items, then \(shortcuts.keys[1].label) pastes them in order. \(monitor.queue.count) waiting.")
@@ -211,6 +231,20 @@ struct DeckView: View {
         return NSItemProvider(object: String(decoding: card.data, as: UTF8.self) as NSString)
     }
 
+    private func play(_ name: String, volume: Float) {
+        if sound { Sounds.play(name, volume: volume) }
+    }
+
+    private func pin(_ card: Card) {
+        play("Bottle", volume: card.pinned ? 0.25 : 0.6)
+        monitor.togglePin(card.id)
+    }
+
+    private func pick(_ card: Card) {
+        play("Morse", volume: 0.3)
+        use(card)
+    }
+
     private func feedback() {
         shreds += 1
         // afplay can go past full volume, which NSSound can't.
@@ -218,6 +252,23 @@ struct DeckView: View {
             _ = try? Process.run(URL(fileURLWithPath: "/usr/bin/afplay"),
                                  arguments: ["-v", "1.6", "/System/Library/Sounds/Pop.aiff"])
         }
+    }
+}
+
+/// A few loaded copies of each sound take turns, so none has to be stopped to play again.
+enum Sounds {
+    private static var pools: [String: [NSSound]] = [:]
+    private static var turn = 0
+
+    static func play(_ name: String, volume: Float) {
+        if pools[name] == nil, let original = NSSound(named: name) {
+            pools[name] = (0..<6).compactMap { _ in original.copy() as? NSSound }
+        }
+        guard let pool = pools[name], !pool.isEmpty else { return }
+        turn += 1
+        let effect = pool[turn % pool.count]
+        effect.volume = volume
+        effect.play() // Does nothing if every copy is busy, which beats stalling.
     }
 }
 

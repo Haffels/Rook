@@ -15,7 +15,7 @@ macOS Tahoe added clipboard history to Spotlight. It is off until you turn it on
 - Can open at login, from the gear menu.
 - Search starts as soon as the panel opens.
 - Lets you change both keyboard shortcuts, and undo a delete.
-- Pinned items stay at the top and are never pushed out by new ones.
+- Pinned items get a thumbtack, stay at the top and are never pushed out by new ones.
 - Drag an item into another app, or onto the bar at the bottom to delete it.
 - A paste queue for filling in forms and moving several things at once.
 - Skips anything a password manager marks as concealed or temporary.
@@ -53,7 +53,7 @@ You can also open Package.swift in Xcode and press Run.
 
 To change either shortcut, choose Change shortcuts in the gear menu, click it and press the new keys. Each needs Command, Control or Option. Escape cancels. The shortcuts listed here are the defaults.
 
-The gear menu also turns the delete sound on and off, turns on pasting straight after you click, clears everything unpinned (with the same 4-second undo), and quits.
+The gear menu also turns sounds on and off, turns on pasting straight after you click, clears everything unpinned (with the same 4-second undo), and quits.
 
 ### Paste queue
 
