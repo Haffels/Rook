@@ -17,6 +17,12 @@ final class Secret {
     deinit { wipe(); buffer.deallocate() }
 }
 
+/// The app that was in front when something was copied.
+struct Source {
+    let name: String
+    let icon: NSImage?
+}
+
 struct Card: Identifiable {
     let id = UUID()
     let digest: Data
@@ -28,6 +34,7 @@ struct Card: Identifiable {
     var imageType: NSPasteboard.PasteboardType?
     /// Rich text and HTML versions, so formatting survives.
     var formats: [NSPasteboard.PasteboardType: Data] = [:]
+    var source: Source?
     var pinned = false
     var expires: Date?
     var data: Data { secret?.data ?? file.flatMap { try? Data(contentsOf: $0) } ?? Data() }
@@ -40,6 +47,7 @@ final class ClipboardMonitor: ObservableObject {
     @Published private(set) var queue: [UUID] = []
     @Published private(set) var doomed: Set<UUID> = []
     private var doom: DispatchWorkItem?
+    private var source: Source? // Set just before each new copy is added.
     private let board = NSPasteboard.general
     private var lastCount = NSPasteboard.general.changeCount
     private var timer: Timer?
@@ -71,6 +79,10 @@ final class ClipboardMonitor: ObservableObject {
         // Respect password managers.
         let skip = ["org.nspasteboard.ConcealedType", "org.nspasteboard.TransientType"]
         if board.types?.contains(where: { skip.contains($0.rawValue) }) == true { return }
+        // The panel never activates Rook, so this is the app being copied from.
+        source = NSWorkspace.shared.frontmostApplication.flatMap { app in
+            app.localizedName.map { Source(name: $0, icon: app.icon) }
+        }
         // Files first: Finder also puts their names on the clipboard as text.
         if let d = copiedFiles() {
             add(d, imageType: nil, files: true)
@@ -105,6 +117,7 @@ final class ClipboardMonitor: ObservableObject {
         let digest = Data(SHA256.hash(data: d))
         if let i = cards.firstIndex(where: { $0.digest == digest }) { var old = cards.remove(at: i)
             if old.kind != .secret { old.formats = formats }
+            old.source = source
             doomed.remove(old.id)
             if queueing { queue.append(old.id) }
             insert(old)
@@ -122,6 +135,7 @@ final class ClipboardMonitor: ObservableObject {
             card.secret = Secret(d)
         }
         if kind != .secret { card.formats = formats }
+        card.source = source
         if queueing { queue.append(card.id) }
         insert(card)
     }

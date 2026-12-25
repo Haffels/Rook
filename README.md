@@ -13,6 +13,7 @@ macOS Tahoe added clipboard history to Spotlight. It is off until you turn it on
 - Files your items like cards in a drawer. Hover to pull one up.
 - Follows your Mac’s light or dark mode.
 - Can open at login, from the gear menu.
+- Shows which app each item came from. Search by app name to find it. This isn’t saved with pins.
 - Search starts as soon as the panel opens.
 - Lets you change both keyboard shortcuts, and undo a delete.
 - Pinned items get a thumbtack, stay at the top and are never pushed out by new ones.

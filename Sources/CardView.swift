@@ -99,6 +99,14 @@ struct CardView: View {
                     if let expires = card.expires, !card.pinned {
                         Text("Deletes in \(expires, style: .timer)").font(.caption).foregroundColor(Theme.accent)
                     }
+                    if let source = card.source {
+                        HStack(spacing: 4) {
+                            if let icon = source.icon {
+                                Image(nsImage: icon).resizable().frame(width: 14, height: 14)
+                            }
+                            Text(source.name).font(.caption).foregroundColor(.secondary).lineLimit(1)
+                        }
+                    }
                     Spacer()
                     if hovering {
                         Button(action: delete) { Image(systemName: "trash") }

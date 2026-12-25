@@ -198,6 +198,7 @@ struct DeckView: View {
             let text = card.kind == .secret || card.kind == .image || card.kind == .file
                 ? card.preview : String(decoding: card.data, as: UTF8.self)
             return text.localizedCaseInsensitiveContains(query)
+                || card.source?.name.localizedCaseInsensitiveContains(query) == true
         }
     }
 
