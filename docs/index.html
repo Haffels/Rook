@@ -4,6 +4,11 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Rook</title>
+  <link
+    rel="icon"
+    type="image/svg+xml"
+    href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 18 18'%3E%3Crect width='18' height='18' rx='4' fill='%23141518'/%3E%3Cpath fill='%23F4F5F7' d='M4 2h2.5v2.5h1.25V2h2.5v2.5h1.25V2H14v5h-1.75L13 13.5h1.5V16h-11v-2.5H5L5.75 7H4z'/%3E%3C/svg%3E"
+  >
   <meta
     name="claude:search"
     content="Product page for Rook, a Mac menu bar clipboard history app styled as a file drawer. Visitors can try a demo drawer of cards with coloured tabs, then read features, shortcuts and install steps."
@@ -87,7 +92,7 @@
       display: inline-flex;
       align-items: center;
       gap: 8px;
-      padding: 8px 14px;
+      padding: 8px 12px;
       border: 1px solid var(--line);
       border-radius: 10px;
       background: var(--card);
@@ -100,6 +105,18 @@
     .github-button:hover,
     .github-button:focus-visible {
       border-color: var(--accent);
+    }
+
+    .star-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 2px 7px;
+      border-radius: 999px;
+      background: var(--desk);
+      color: var(--soft);
+      font-size: 0.78rem;
+      font-weight: 600;
     }
 
     /* Hero & interactive drawer */
@@ -331,18 +348,24 @@
       </svg>
       Rook
     </span>
-    <a class="github-button" href="https://github.com/Haffels/Rook" target="_blank" rel="noopener">
+    <a class="github-button" href="https://github.com/Haffels/Rook" target="_blank" rel="noopener noreferrer" title="Star Rook on GitHub">
       <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
         <path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27s1.36.09 2 .27c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8Z" />
       </svg>
       GitHub
+      <span class="star-pill" id="star-count">
+        <svg width="12" height="12" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
+          <path d="M8 .25a.75.75 0 0 1 .673.418l1.882 3.815 4.21.612a.75.75 0 0 1 .416 1.279l-3.046 2.97.719 4.192a.751.751 0 0 1-1.088.791L8 12.347l-3.766 1.98a.75.75 0 0 1-1.088-.79l.72-4.194L.818 6.374a.75.75 0 0 1 .416-1.28l4.21-.611L7.327.668A.75.75 0 0 1 8 .25Z" />
+        </svg>
+        Star
+      </span>
     </a>
   </header>
 
   <main>
     <div class="hero">
       <div>
-        <h1>Your clipboard, filed.</h1>
+        <h1>Your clipboard, but filed.</h1>
         <p>
           Rook is a clipboard drawer that lives in your Mac’s menu bar.
           Press Control-Shift-V, flip to the card you want and paste it.
@@ -473,6 +496,7 @@ open Rook.app</code></pre>
 
     const drawerEl = document.getElementById("drawer");
     const toastEl = document.getElementById("toast");
+    const starEl = document.getElementById("star-count");
     let toastTimer;
 
     function showToast(message) {
@@ -513,6 +537,15 @@ open Rook.app</code></pre>
     DEMO_CARDS.forEach((card, index) => {
       drawerEl.append(createCardButton(card, index));
     });
+
+    fetch("https://api.github.com/repos/Haffels/Rook")
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (typeof data?.stargazers_count === "number") {
+          starEl.lastChild.textContent = ` ${data.stargazers_count}`;
+        }
+      })
+      .catch(() => {});
   </script>
 </body>
 </html>
