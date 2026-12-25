@@ -222,7 +222,14 @@ struct DeckView: View {
 
     private func provider(_ card: Card) -> NSItemProvider {
         if card.kind == .image {
-            return card.file.flatMap { NSItemProvider(contentsOf: $0) } ?? NSItemProvider()
+            let data = card.data // The file on disk is encrypted.
+            let item = NSItemProvider()
+            item.registerDataRepresentation(forTypeIdentifier: (card.imageType ?? .png).rawValue, visibility: .all) { done in
+                done(data, nil)
+                return nil
+            }
+            item.suggestedName = "Rook image"
+            return item
         }
         if card.kind == .file {
             // SwiftUI drags one item, so this is the first file.

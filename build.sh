@@ -13,5 +13,8 @@ for s in 16 32 128 256 512; do
     sips -z $((s*2)) $((s*2)) icon.png --out .build/AppIcon.iconset/icon_${s}x$s@2x.png >/dev/null
 done
 iconutil -c icns .build/AppIcon.iconset -o "$APP/Contents/Resources/AppIcon.icns"
-codesign --force -s - "$APP"
+# Use your own certificate if you have one, so Keychain remembers the app.
+ID=-
+security find-identity -p codesigning | grep -q "Rook Signing" && ID="Rook Signing"
+codesign --force -s "$ID" "$APP"
 echo "Built $APP"

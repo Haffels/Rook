@@ -37,7 +37,7 @@ struct Card: Identifiable {
     var source: Source?
     var pinned = false
     var expires: Date?
-    var data: Data { secret?.data ?? file.flatMap { try? Data(contentsOf: $0) } ?? Data() }
+    var data: Data { secret?.data ?? file.flatMap(Vault.openTemp) ?? Data() }
 }
 
 final class ClipboardMonitor: ObservableObject {
@@ -47,6 +47,7 @@ final class ClipboardMonitor: ObservableObject {
     @Published private(set) var queue: [UUID] = []
     @Published private(set) var doomed: Set<UUID> = []
     private var doom: DispatchWorkItem?
+    private var locked = false
     private var source: Source? // Set just before each new copy is added.
     private let board = NSPasteboard.general
     private var lastCount = NSPasteboard.general.changeCount
@@ -61,14 +62,22 @@ final class ClipboardMonitor: ObservableObject {
         t.tolerance = 0.03 // lets macOS coalesce wakeups
         RunLoop.main.add(t, forMode: .common)
         timer = t
-        for s in (UserDefaults.standard.stringArray(forKey: "filePins") ?? []).reversed() {
-            add(Data(s.utf8), imageType: nil, files: true)
-            if let card = cards.first(where: { !$0.pinned }) { togglePin(card.id) }
+        loadPins()
+    }
+
+    private func loadPins() {
+        guard let pins = Vault.load() else { locked = true; return }
+        for (list, files) in [(pins.files, true), (pins.text, false)] {
+            for s in list.reversed() {
+                add(Data(s.utf8), imageType: nil, files: files)
+                if let i = cards.firstIndex(where: { !$0.pinned }) {
+                    var card = cards.remove(at: i)
+                    card.pinned = true
+                    insert(card)
+                }
+            }
         }
-        for s in (UserDefaults.standard.stringArray(forKey: "pins") ?? []).reversed() {
-            add(Data(s.utf8), imageType: nil)
-            if let card = cards.first(where: { !$0.pinned }) { togglePin(card.id) }
-        }
+        savePins() // Encrypts pins saved by older versions.
     }
 
     private func poll() {
@@ -128,7 +137,7 @@ final class ClipboardMonitor: ObservableObject {
         if imageType != nil || d.count > 32_768 {
             var url = dir.appendingPathComponent(UUID().uuidString)
             if let t = imageType { url.appendPathExtension(t == .png ? "png" : "tiff") }
-            guard (try? d.write(to: url)) != nil else { return }
+            guard Vault.writeTemp(d, to: url) else { return }
             card.file = url
             if imageType != nil { card.thumb = thumbnail(d) }
         } else {
@@ -235,10 +244,12 @@ final class ClipboardMonitor: ObservableObject {
     }
 
     private func savePins() {
-        let pins = cards.filter { $0.pinned && $0.kind != .secret && $0.kind != .file && $0.imageType == nil }
-        UserDefaults.standard.set(pins.map { String(decoding: $0.data, as: UTF8.self) }, forKey: "pins")
-        let files = cards.filter { $0.pinned && $0.kind == .file }
-        UserDefaults.standard.set(files.map { String(decoding: $0.data, as: UTF8.self) }, forKey: "filePins")
+        guard !locked else { return }
+        let pinned = cards.filter(\.pinned)
+        let text = pinned.filter { $0.kind != .secret && $0.kind != .file && $0.imageType == nil }
+        let files = pinned.filter { $0.kind == .file }
+        Vault.save(Pins(text: text.map { String(decoding: $0.data, as: UTF8.self) },
+                        files: files.map { String(decoding: $0.data, as: UTF8.self) }))
     }
 
     func clearUnpinned() { remove(cards.filter { !$0.pinned && !doomed.contains($0.id) }.map(\.id)) }

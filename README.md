@@ -46,7 +46,7 @@ Rook has no Dock icon, so look in the menu bar. The paste queue and paste after 
 ## Privacy
 
 - Rook makes no network requests
-- Pinned text and file locations are saved unencrypted, so don’t pin passwords
+- Pins and temporary files are encrypted. The key for pins is kept in your Keychain, and macOS may ask for your password after an update
 - Everything else is cleared when you quit
 - Deleting is best effort. Other apps, including Spotlight’s clipboard history, may keep their own copy
 
