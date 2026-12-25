@@ -2,6 +2,8 @@
 
 A clipboard history app for the Mac menu bar. It keeps the last 128 things you copied, lets you search and pin them, and deletes anything that looks like an API key after ten minutes.
 
+[Website](https://haffels.github.io/Rook/) | [Download for Apple silicon](https://github.com/Haffels/Rook/releases/latest/download/Rook-macOS-arm64.dmg)
+
 ## Why
 
 macOS Tahoe added clipboard history to Spotlight. It is off until you turn it on, it keeps items for seven days at most, and you cannot pin anything. I wanted somewhere to keep the things I reuse, a way to paste several items in order, and more care taken with keys.
@@ -24,8 +26,13 @@ macOS Tahoe added clipboard history to Spotlight. It is off until you turn it on
 ## Requirements
 
 - macOS 13 or later
+- Apple’s Command Line Tools with Swift 5.9 or newer, if you build it yourself
 
 ## Install
+
+On a Mac with Apple silicon you can [download the DMG](https://github.com/Haffels/Rook/releases/latest/download/Rook-macOS-arm64.dmg) and copy Rook to your Applications folder. Rook isn’t notarised by Apple, so macOS blocks it the first time. Try to open it, then go to System Settings > Privacy & Security and click Open Anyway.
+
+To build it yourself:
 
 ```sh
 git clone https://github.com/Haffels/Rook.git
@@ -76,7 +83,7 @@ Pasting for you (the paste queue, and paste after click) needs Accessibility acc
 
 - The app makes no network requests.
 - History is held in memory and goes when you quit, apart from pins.
-- Pinned text is saved unencrypted in the app preferences so it survives a restart. Pinned images and detected keys are not saved.
+- Pinned text, and the locations of pinned files, are saved unencrypted in the app preferences so they survive a restart. Pinned images and detected keys are not saved.
 - Images, and text over 32 KB, are written to a temporary folder. It is wiped when you quit and emptied again at the next launch.
 - Deleting is best effort. Other apps may have their own copy, and an SSD does not guarantee that old data is overwritten. If Spotlight clipboard history is on, it keeps a separate copy that this app cannot touch.
 
@@ -100,3 +107,7 @@ Pasting for you (the paste queue, and paste after click) needs Accessibility acc
 ## Versions
 
 The version number is set in `Info.plist`. A major release adds 1 (2.0.00), a major bug fix adds 0.1 (1.1.00) and a minor tweak adds 0.01 (1.0.02).
+
+## Licence
+
+MIT. See [LICENSE](LICENSE).
