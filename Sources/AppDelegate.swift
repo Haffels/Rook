@@ -21,6 +21,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var item: NSStatusItem!
     private var panel: NSPanel?
     private var eventMonitors: [Any] = []
+    private var iconX: CGFloat = 0
 
     func applicationDidFinishLaunching(_ n: Notification) {
         item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
@@ -64,35 +65,31 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         p.level = .popUpMenu
         p.isOpaque = false
         p.backgroundColor = .clear
-        p.hasShadow = true
+        p.hasShadow = false // Added once the panel has finished growing.
         p.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
         let root = DeckView(monitor: monitor) { [weak self] in self?.use($0) }
             .frame(width: 310, height: 460)
         let host = NSHostingView(rootView: root)
         host.frame = NSRect(x: 0, y: 0, width: 310, height: 460)
         host.sizingOptions = []
-        p.contentView = host
+        host.wantsLayer = true
+        let container = NSView(frame: host.frame)
+        container.wantsLayer = true
+        container.addSubview(host)
+        p.contentView = container
 
         let anchor = window.convertToScreen(button.convert(button.bounds, to: nil))
         let area = window.screen?.visibleFrame ?? anchor
         let x = min(max(anchor.midX - 155, area.minX + 8), area.maxX - 318)
         p.setFrameTopLeftPoint(NSPoint(x: x, y: anchor.minY - 4))
-        let still = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
-        let home = p.frame
-        if !still {
-            p.alphaValue = 0
-            p.setFrame(home.offsetBy(dx: 0, dy: 12), display: false)
-        }
+        iconX = anchor.midX - p.frame.minX
         p.makeKeyAndOrderFront(nil)
-        if !still {
-            NSAnimationContext.runAnimationGroup { context in
-                context.duration = 0.22
-                context.timingFunction = CAMediaTimingFunction(controlPoints: 0.2, 0.9, 0.3, 1)
-                p.animator().alphaValue = 1
-                p.animator().setFrame(home, display: true)
-            }
-        }
         panel = p
+        animate(p, opening: true) { [weak self] in
+            guard self?.panel === p else { return }
+            p.hasShadow = true
+            p.invalidateShadow()
+        }
 
         eventMonitors = [
             NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown]) { [weak self] _ in self?.hide() },
@@ -119,13 +116,44 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         eventMonitors = []
         if let closing = panel {
             closing.ignoresMouseEvents = true
+            closing.hasShadow = false
             // Short enough to be gone before an automatic paste is sent.
-            NSAnimationContext.runAnimationGroup({ context in
-                context.duration = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion ? 0 : 0.12
-                closing.animator().alphaValue = 0
-            }, completionHandler: { closing.orderOut(nil) })
+            animate(closing, opening: false) { closing.orderOut(nil) }
         }
         panel = nil
+    }
+
+    /// Grows the panel out of the menu bar icon, or shrinks it back into it.
+    private func animate(_ p: NSPanel, opening: Bool, done: @escaping () -> Void) {
+        guard let view = p.contentView?.subviews.first, let layer = view.layer else { return done() }
+        var small = CATransform3DIdentity // Reduce Motion leaves just the fade.
+        if !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
+            let s: CGFloat = 0.08
+            let x = iconX - layer.anchorPoint.x * view.bounds.width
+            let y = (1 - layer.anchorPoint.y) * view.bounds.height
+            small = CATransform3DScale(CATransform3DMakeTranslation((1 - s) * x, (1 - s) * y, 0), s, s, 1)
+        }
+        // Closing starts from the current size, in case it is still opening.
+        let from = opening ? small : layer.presentation()?.transform ?? CATransform3DIdentity
+        let grow = CABasicAnimation(keyPath: "transform")
+        grow.fromValue = NSValue(caTransform3D: from)
+        grow.toValue = NSValue(caTransform3D: opening ? CATransform3DIdentity : small)
+        let fade = CABasicAnimation(keyPath: "opacity")
+        fade.fromValue = opening ? 0 : 1
+        fade.toValue = opening ? 1 : 0
+        let group = CAAnimationGroup()
+        group.animations = [grow, fade]
+        group.duration = opening ? 0.25 : 0.16
+        group.timingFunction = opening
+            ? CAMediaTimingFunction(controlPoints: 0.2, 0.9, 0.3, 1)
+            : CAMediaTimingFunction(name: .easeIn)
+        // Hold the last frame so a closing panel doesn't flash back.
+        group.fillMode = .forwards
+        group.isRemovedOnCompletion = opening
+        CATransaction.begin()
+        CATransaction.setCompletionBlock(done)
+        layer.add(group, forKey: "grow")
+        CATransaction.commit()
     }
 
     private func use(_ card: Card) {
