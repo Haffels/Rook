@@ -6,6 +6,16 @@ A clipboard history app for the Mac menu bar. It keeps your last 128 copies and 
 
 [Download for Apple silicon](https://github.com/Haffels/Rook/releases/latest/download/Rook-macOS-arm64.dmg) | [Website](https://haffels.github.io/Rook/)
 
+## Contents
+
+- [What it does](#what-it-does)
+- [Shortcuts](#shortcuts)
+- [Install](#install)
+- [Privacy](#privacy)
+- [Limitations](#limitations)
+- [Versions](#versions)
+- [Licence](#licence)
+
 ## What it does
 
 - Keeps text, images and files as cards with coloured tabs

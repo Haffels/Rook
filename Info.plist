@@ -3,7 +3,7 @@
 <plist version="1.0"><dict>
 <key>CFBundleExecutable</key><string>Rook</string>
 <key>CFBundleIdentifier</key><string>io.github.haffels.rook</string>
-<key>CFBundleShortVersionString</key><string>1.5.07</string>
+<key>CFBundleShortVersionString</key><string>1.5.08</string>
 <key>CFBundleName</key><string>Rook</string>
 <key>CFBundleIconFile</key><string>AppIcon</string>
 <key>CFBundlePackageType</key><string>APPL</string>

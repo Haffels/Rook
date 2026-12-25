@@ -123,6 +123,7 @@ struct CardView: View {
             .background(surface)
         }
         .buttonStyle(.plain)
+        .compositingGroup() // One shadow per card, not one per label and icon.
         .shadow(color: .black.opacity(0.12), radius: 4, y: -2)
         .overlay(alignment: .topLeading) {
             if card.pinned {
@@ -146,6 +147,13 @@ struct CardView: View {
         let shape = RoundedRectangle(cornerRadius: Theme.radius, style: .continuous)
         return shape.fill(Theme.card)
             .overlay(shape.stroke(hovering ? Theme.accent : Color.primary.opacity(0.14)))
+    }
+}
+
+extension CardView: Equatable {
+    static func == (a: CardView, b: CardView) -> Bool {
+        a.card.id == b.card.id && a.card.pinned == b.card.pinned && a.card.expires == b.card.expires
+            && a.hovering == b.hovering && a.slot == b.slot
     }
 }
 

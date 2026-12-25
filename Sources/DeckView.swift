@@ -95,10 +95,15 @@ struct DeckView: View {
                 }
                 // Cards overlap like files in a drawer; hovering one opens a gap below it.
                 let shown = visible
+                // Worked out once, not once per card.
+                let slots: [UUID: Int] = Dictionary(uniqueKeysWithValues:
+                    shown.enumerated().map { ($0.element.id, (shown.count - 1 - $0.offset) % 3) })
+                let recent = shown.contains(where: \.pinned) ? shown.first(where: { !$0.pinned })?.id : nil
+                let lastPinned = shown.last(where: \.pinned)?.id
                 LazyVStack(spacing: -64) {
                     ForEach(shown) { card in
                         VStack(spacing: 10) {
-                        if card.id == shown.first(where: { !$0.pinned })?.id && shown.contains(where: \.pinned) {
+                        if card.id == recent {
                             HStack(spacing: 8) {
                                 Text("Recent").font(.caption).foregroundColor(.secondary)
                                 Rectangle().fill(Color.primary.opacity(0.15)).frame(height: 1)
@@ -107,10 +112,11 @@ struct DeckView: View {
                         CardView(card: card, hovering: hover == card.id,
                                  togglePin: { pin(card) },
                                  delete: { monitor.remove([card.id]); feedback() },
-                                 slot: (shown.count - 1 - (shown.firstIndex { $0.id == card.id } ?? 0)) % 3)
+                                 slot: slots[card.id] ?? 0)
+                            .equatable() // Only the cards that changed are redrawn.
                             .offset(y: hover == card.id && !still ? -4 : 0)
                             // The last pinned card stays fully out, leaving room for the divider.
-                            .padding(.bottom, hover == card.id || card.id == shown.last(where: \.pinned)?.id ? 70 : 0)
+                            .padding(.bottom, hover == card.id || card.id == lastPinned ? 70 : 0)
                             .onHover { inside in
                                 // Cards sliding under a still pointer mustn't steal the keyboard's choice.
                                 if NSEvent.mouseLocation == restingMouse { return }
@@ -133,7 +139,7 @@ struct DeckView: View {
                 .padding(.horizontal, 1)
                 .animation(still ? nil : .spring(response: 0.35, dampingFraction: 0.8), value: shown.map(\.id))
                 .padding(.top, 6)
-                .animation(still || Self.keyboard ? nil : .spring(response: 0.28, dampingFraction: 0.72), value: hover)
+                .animation(still || Self.keyboard ? nil : .easeOut(duration: 0.14), value: hover)
             }
             .onReceive(NotificationCenter.default.publisher(for: .rookMove)) { note in
                 if let step = note.object as? Int { move(step, scroll) }
@@ -299,8 +305,14 @@ struct DeckView: View {
 enum Sounds {
     private static var pools: [String: [NSSound]] = [:]
     private static var turn = 0
+    /// Starting a sound can stall, so it never happens on the main thread.
+    private static let queue = DispatchQueue(label: "rook.sounds")
 
     static func play(_ name: String, volume: Float) {
+        queue.async { start(name, volume: volume) }
+    }
+
+    private static func start(_ name: String, volume: Float) {
         if pools[name] == nil, let original = NSSound(named: name) {
             pools[name] = (0..<6).compactMap { _ in original.copy() as? NSSound }
         }
