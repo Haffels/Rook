@@ -9,10 +9,7 @@
     type="image/svg+xml"
     href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 18 18'%3E%3Crect width='18' height='18' rx='4' fill='%23141518'/%3E%3Cpath fill='%23F4F5F7' d='M4 2h2.5v2.5h1.25V2h2.5v2.5h1.25V2H14v5h-1.75L13 13.5h1.5V16h-11v-2.5H5L5.75 7H4z'/%3E%3C/svg%3E"
   >
-  <meta
-    name="claude:search"
-    content="Product page for Rook, a Mac menu bar clipboard history app styled as a file drawer. Visitors can try a demo drawer of cards with coloured tabs, then read features, shortcuts and install steps."
-  >
+  <meta name="description" content="A clipboard history app for the Mac menu bar.">
   <link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;600;800&display=swap" rel="stylesheet">
   <style>
     :root {
@@ -368,11 +365,11 @@
         <h1>Your clipboard, filed.</h1>
         <p>
           Rook is a clipboard drawer that lives in your Mac’s menu bar.
-          Press Control-Shift-V, flip to the card you want and paste it.
+          Press Control-Shift-V, flip to the card you want and press Return to copy it.
         </p>
         <div class="hero-actions">
           <a
-            class="button secondary"
+            class="button"
             href="https://github.com/Haffels/Rook/releases/latest/download/Rook-macOS-arm64.dmg"
             download
           >
@@ -383,24 +380,25 @@
               <path d="M2.5 13.5h11" />
             </svg>
           </a>
-          <a class="button" href="#install">Build Rook</a>
+          <a class="button secondary" href="#install">Build from source</a>
         </div>
+        <p style="margin:12px 0 0;font-size:.85rem">Free and open source. Needs macOS 13 or later.</p>
       </div>
 
       <div class="drawer" id="drawer">
-        <p>Try it: hover over a card, then click to copy.</p>
+        <p>Try it: click a card to copy it.</p>
       </div>
     </div>
 
     <section>
-      <h2>Made for the things you reuse</h2>
+      <h2>What it does</h2>
       <dl>
         <div>
           <dt>Coloured tabs</dt>
           <dd>Tell text, code, links, images, files and keys apart at a glance, and see which app each came from.</dd>
         </div>
         <div>
-          <dt>Thumbtacks</dt>
+          <dt>Pins</dt>
           <dd>Pin a card and it stays at the top. Pinned text and files are still there after a restart.</dd>
         </div>
         <div>
@@ -408,11 +406,11 @@
           <dd>Copy a name, email and address, then paste them one by one in the same order. Needs Accessibility permission in System Settings.</dd>
         </div>
         <div>
-          <dt>Careful with keys</dt>
+          <dt>API keys</dt>
           <dd>Common API key formats are masked and deleted after ten minutes unless you pin them.</dd>
         </div>
         <div>
-          <dt>Room to change your mind</dt>
+          <dt>Undo</dt>
           <dd>Delete a card, or clear the drawer, and you have four seconds to undo.</dd>
         </div>
         <div>
@@ -423,7 +421,7 @@
     </section>
 
     <section>
-      <h2>Keep your hands on the keyboard</h2>
+      <h2>Shortcuts</h2>
       <table>
         <tbody>
           <tr>
@@ -456,7 +454,7 @@ open Rook.app</code></pre>
     </section>
   </main>
 
-  <footer>Made by Haffels.</footer>
+  <footer>Made by <a href="https://github.com/Haffels">Haffels</a>. <a href="https://github.com/Haffels/Rook/blob/main/LICENSE">MIT licence</a>.</footer>
 
   <div id="toast" role="status"></div>
 
