@@ -58,8 +58,8 @@ final class ClipboardMonitor: ObservableObject {
         try? FileManager.default.removeItem(at: dir)
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true,
                                                  attributes: [.posixPermissions: 0o700])
-        let t = Timer(timeInterval: 0.1, repeats: true) { [weak self] _ in self?.poll() }
-        t.tolerance = 0.03 // lets macOS coalesce wakeups
+        let t = Timer(timeInterval: 0.25, repeats: true) { [weak self] _ in self?.poll() }
+        t.tolerance = 0.05 // lets macOS coalesce wakeups
         RunLoop.main.add(t, forMode: .common)
         timer = t
         loadPins()

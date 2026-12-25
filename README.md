@@ -24,6 +24,8 @@ A clipboard history app for the Mac menu bar. It keeps your last 128 copies and 
 | Move between cards | Up and Down |
 | Copy | Return |
 | Paste next in queue | Control-Option-V |
+| Pin or unpin the selected card | P |
+| Delete the selected card | Delete |
 | Undo delete | Command-Z |
 
 The open and paste queue shortcuts can be changed from the gear menu. You can also drag a card into another app, or onto the bottom bar to delete it.

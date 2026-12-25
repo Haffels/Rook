@@ -21,6 +21,10 @@ struct DeckView: View {
     @State private var query = ""
     @FocusState private var searching: Bool
 
+    /// True while the selected card was picked with the arrow keys.
+    static var keyboard = false
+    @State private var lastTick = Date.distantPast
+
     // Explicit: private state would otherwise make the memberwise init private.
     init(monitor: ClipboardMonitor, use: @escaping (Card) -> Void) {
         self.monitor = monitor
@@ -110,6 +114,7 @@ struct DeckView: View {
                             .onHover { inside in
                                 // Cards sliding under a still pointer mustn't steal the keyboard's choice.
                                 if NSEvent.mouseLocation == restingMouse { return }
+                                Self.keyboard = false
                                 if inside { hover = card.id } else if hover == card.id { hover = nil }
                             }
                             .onTapGesture { pick(card) }
@@ -128,10 +133,13 @@ struct DeckView: View {
                 .padding(.horizontal, 1)
                 .animation(still ? nil : .spring(response: 0.35, dampingFraction: 0.8), value: shown.map(\.id))
                 .padding(.top, 6)
-                .animation(still ? nil : .spring(response: 0.28, dampingFraction: 0.72), value: hover)
+                .animation(still || Self.keyboard ? nil : .spring(response: 0.28, dampingFraction: 0.72), value: hover)
             }
             .onReceive(NotificationCenter.default.publisher(for: .rookMove)) { note in
                 if let step = note.object as? Int { move(step, scroll) }
+            }
+            .onReceive(NotificationCenter.default.publisher(for: .rookKey)) { note in
+                if let key = note.object as? String { act(key, scroll) }
             }
             }
             deleteZone
@@ -157,13 +165,17 @@ struct DeckView: View {
         .animation(still ? nil : .easeInOut(duration: 0.2), value: editing)
         .animation(still ? nil : .easeInOut(duration: 0.2), value: monitor.queueing)
         .onChange(of: hover) { id in
-            guard id != nil else { return }
+            guard id != nil, Date().timeIntervalSince(lastTick) > 0.09 else { return }
+            lastTick = Date() // A held arrow key shouldn’t queue up sounds.
             play("Tink", volume: 0.15)
             NSHapticFeedbackManager.defaultPerformer.perform(.alignment, performanceTime: .now)
         }
         .background(Theme.desk)
         .clipShape(RoundedRectangle(cornerRadius: Theme.panelRadius, style: .continuous))
-        .onAppear { DispatchQueue.main.async { searching = true } }
+        .onAppear {
+            Self.keyboard = false
+            DispatchQueue.main.async { searching = true }
+        }
     }
 
     @ViewBuilder private var searchBar: some View {
@@ -173,7 +185,10 @@ struct DeckView: View {
             .background(Color.primary.opacity(0.07), in: RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
             .focused($searching)
             .onSubmit { if let card = visible.first(where: { $0.id == hover }) ?? visible.first { pick(card) } }
-            .onChange(of: query) { _ in hover = nil }
+            .onChange(of: query) { _ in
+                Self.keyboard = false
+                hover = nil
+            }
         if monitor.queueing {
             Text("Copy items, then \(shortcuts.keys[1].label) pastes them in order. \(monitor.queue.count) waiting.")
                 .font(.caption).foregroundColor(Theme.accent)
@@ -188,8 +203,25 @@ struct DeckView: View {
         guard !ids.isEmpty else { return }
         let next = hover.flatMap { ids.firstIndex(of: $0) }.map { min(max($0 + step, 0), ids.count - 1) } ?? 0
         restingMouse = NSEvent.mouseLocation
+        Self.keyboard = true
         hover = ids[next]
-        withAnimation(still ? nil : .easeOut(duration: 0.15)) { scroll.scrollTo(ids[next]) }
+        scroll.scrollTo(ids[next]) // No animation, so it keeps up with key repeat.
+    }
+
+    /// P pins, and Delete removes, the card picked with the arrows.
+    private func act(_ key: String, _ scroll: ScrollViewProxy) {
+        let shown = visible
+        guard let i = shown.firstIndex(where: { $0.id == hover }) else { return }
+        let id = shown[i].id
+        if key == "p" {
+            pin(shown[i])
+            DispatchQueue.main.async { scroll.scrollTo(id) }
+        } else {
+            // Select the neighbour, so Delete can be pressed again.
+            hover = i + 1 < shown.count ? shown[i + 1].id : i > 0 ? shown[i - 1].id : nil
+            monitor.remove([id])
+            feedback()
+        }
     }
 
     private var results: [Card] {

@@ -12,7 +12,8 @@ import QuartzCore
     }
 }
 
-extension Notification.Name { static let rookMove = Notification.Name("rookMove") }
+extension Notification.Name { static let rookMove = Notification.Name("rookMove")
+    static let rookKey = Notification.Name("rookKey") }
 
 final class KeyPanel: NSPanel { override var canBecomeKey: Bool { true } }
 
@@ -102,6 +103,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 if let arrow, e.modifierFlags.intersection([.command, .option, .control, .shift]).isEmpty {
                     NotificationCenter.default.post(name: .rookMove, object: arrow)
                     return nil
+                }
+                if DeckView.keyboard, e.modifierFlags.intersection([.command, .option, .control]).isEmpty {
+                    let key = e.keyCode == UInt16(kVK_Delete) ? "delete" : e.charactersIgnoringModifiers?.lowercased()
+                    if key == "p" || key == "delete" {
+                        // No repeats: only the last delete can be undone.
+                        if !e.isARepeat { NotificationCenter.default.post(name: .rookKey, object: key) }
+                        return nil
+                    }
                 }
                 guard e.keyCode == UInt16(kVK_Escape) else { return e }
                 self?.hide()
