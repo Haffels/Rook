@@ -1,6 +1,8 @@
 ![Rook. Your clipboard, filed.](docs/banner.svg)
 
-[![Licence](https://img.shields.io/github/license/Haffels/Rook)](LICENSE) [![Release](https://img.shields.io/github/v/release/Haffels/Rook?display_name=release)](https://github.com/Haffels/Rook/releases/latest) ![macOS 13+](https://img.shields.io/badge/macOS-13%2B-blue)
+[![Licence](https://img.shields.io/github/license/Haffels/Rook)](LICENSE) [![Release](https://img.shields.io/github/v/release/Haffels/Rook?display_name=release)](https://github.com/Haffels/Rook/releases/latest) ![Apple Silicon](https://img.shields.io/badge/architecture-Apple%20Silicon-black) ![Swift 5.9+](https://img.shields.io/badge/Swift-5.9%2B-F05138?logo=swift&logoColor=white) [![Stars](https://img.shields.io/github/stars/Haffels/Rook?style=social)](https://github.com/Haffels/Rook/stargazers)
+
+
 
 A clipboard history app for the Mac menu bar. It keeps your last 128 copies and deletes anything that looks like an API key after ten minutes.
 
