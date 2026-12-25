@@ -500,6 +500,17 @@ open Rook.app</code></pre>
     function showToast(message) {
       toastEl.textContent = message;
       toastEl.classList.add("on");
+      // Replay the pop each time, even if the toast is already showing.
+      if (!matchMedia("(prefers-reduced-motion: reduce)").matches) {
+        toastEl.getAnimations().forEach((animation) => animation.cancel());
+        toastEl.animate(
+          [
+            { opacity: 0, transform: "translateX(-50%) translateY(16px) scale(0.92)" },
+            { opacity: 1, transform: "translateX(-50%) translateY(0) scale(1)" }
+          ],
+          { duration: 260, easing: "cubic-bezier(0.2, 0.9, 0.3, 1.3)" }
+        );
+      }
       clearTimeout(toastTimer);
       toastTimer = setTimeout(() => toastEl.classList.remove("on"), 1400);
     }
