@@ -1,0 +1,489 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Rook</title>
+  <meta
+    name="claude:search"
+    content="Product page for Rook, a Mac menu bar clipboard history app styled as a file drawer. Visitors can try a demo drawer of cards with coloured tabs, then read features, shortcuts and install steps."
+  >
+  <link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;600;800&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --desk: #F4F5F7;
+      --card: #FFFFFF;
+      --ink: #141518;
+      --soft: #5B6472;
+      --line: #0000001F;
+      --accent: #3559E0;
+
+      color-scheme: light;
+      box-sizing: border-box;
+      padding-top: env(safe-area-inset-top, 0px);
+      padding-bottom: env(safe-area-inset-bottom, 0px);
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root:not([data-theme="light"]) {
+        --desk: #141518;
+        --card: #1F2125;
+        --ink: #F4F5F7;
+        --soft: #A3ABB8;
+        --line: #FFFFFF24;
+        --accent: #8CA3FF;
+        color-scheme: dark;
+      }
+    }
+
+    :root[data-theme="dark"] {
+      --desk: #141518;
+      --card: #1F2125;
+      --ink: #F4F5F7;
+      --soft: #A3ABB8;
+      --line: #FFFFFF24;
+      --accent: #8CA3FF;
+      color-scheme: dark;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+    }
+
+    body {
+      background: var(--desk);
+      color: var(--ink);
+      font: 400 17px/1.55 "Schibsted Grotesk", system-ui, sans-serif;
+    }
+
+    main,
+    header,
+    footer {
+      max-width: 1040px;
+      margin: auto;
+      padding: 24px;
+    }
+
+    a {
+      color: var(--accent);
+    }
+
+    /* Header */
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-weight: 800;
+    }
+
+    header span {
+      display: flex;
+      gap: 10px;
+      align-items: center;
+    }
+
+    .github-button {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 14px;
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      background: var(--card);
+      color: var(--ink);
+      text-decoration: none;
+      font-size: 0.9rem;
+      font-weight: 600;
+    }
+
+    .github-button:hover,
+    .github-button:focus-visible {
+      border-color: var(--accent);
+    }
+
+    /* Hero & interactive drawer */
+    .hero {
+      display: grid;
+      grid-template-columns: 1.1fr 1fr;
+      gap: 56px;
+      align-items: start;
+      padding: 56px 0 96px;
+    }
+
+    h1 {
+      font-size: clamp(2.5rem, 6vw, 4.2rem);
+      line-height: 1.02;
+      letter-spacing: -0.03em;
+      font-weight: 800;
+    }
+
+    h2 {
+      font-size: 1.8rem;
+      letter-spacing: -0.02em;
+      margin-bottom: 20px;
+    }
+
+    .hero p {
+      color: var(--soft);
+      margin: 20px 0 28px;
+      max-width: 30em;
+    }
+
+    .button {
+      display: inline-block;
+      background: var(--ink);
+      color: var(--desk);
+      padding: 12px 20px;
+      border-radius: 10px;
+      text-decoration: none;
+      font-weight: 600;
+    }
+
+    .drawer {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 20px;
+      padding: 10px;
+      min-height: 540px;
+    }
+
+    .drawer > p {
+      margin: 4px 6px 12px;
+      font-size: 0.85rem;
+    }
+
+    .file {
+      display: block;
+      width: 100%;
+      border: 0;
+      background: none;
+      color: inherit;
+      font: inherit;
+      text-align: left;
+      cursor: pointer;
+      margin-top: -58px;
+      position: relative;
+      transition: margin 0.16s ease-out, transform 0.16s ease-out;
+    }
+
+    .file:first-of-type {
+      margin-top: 0;
+    }
+
+    .tab {
+      display: inline-block;
+      background: var(--tab-color);
+      color: #FFFFFF;
+      font-size: 0.8rem;
+      font-weight: 600;
+      padding: 4px 14px 14px;
+      border-radius: 10px 10px 0 0;
+      margin-left: var(--tab-offset);
+      position: relative;
+      z-index: 1;
+    }
+
+    .body {
+      display: block;
+      margin-top: -10px;
+      height: 100px;
+      padding: 12px;
+      background: var(--desk);
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      overflow: hidden;
+      overflow-wrap: anywhere;
+      position: relative;
+      font-size: 0.95rem;
+    }
+
+    .file:hover,
+    .file:focus-visible {
+      transform: translateY(-4px);
+      margin-bottom: 64px;
+      outline: 0;
+    }
+
+    .file:hover .body,
+    .file:focus-visible .body {
+      border-color: var(--accent);
+    }
+
+    /* Sections */
+    section {
+      padding: 48px 0;
+      border-top: 1px solid var(--line);
+    }
+
+    dl {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      gap: 32px;
+    }
+
+    dt {
+      font-weight: 600;
+    }
+
+    dd {
+      color: var(--soft);
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+    }
+
+    td {
+      padding: 10px 0;
+      border-bottom: 1px solid var(--line);
+    }
+
+    td + td {
+      text-align: right;
+      font-weight: 600;
+    }
+
+    code,
+    pre {
+      font-family: ui-monospace, Menlo, monospace;
+      font-size: 0.9em;
+    }
+
+    pre {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      padding: 18px;
+      overflow-x: auto;
+      margin: 16px 0;
+    }
+
+    footer {
+      color: var(--soft);
+      font-size: 0.9rem;
+    }
+
+    /* Toast notification */
+    #toast {
+      position: fixed;
+      left: 50%;
+      bottom: 0;
+      margin-bottom: calc(20px + env(safe-area-inset-bottom, 0px));
+      transform: translateX(-50%) translateY(16px) scale(0.92);
+      background: var(--ink);
+      color: var(--desk);
+      padding: 10px 18px;
+      border-radius: 10px;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.22);
+      opacity: 0;
+      transition:
+        opacity 0.2s ease,
+        transform 0.28s cubic-bezier(0.34, 1.56, 0.64, 1);
+      pointer-events: none;
+    }
+
+    #toast.on {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0) scale(1);
+    }
+
+
+    #toast.on {
+      opacity: 1;
+    }
+
+    @media (max-width: 780px) {
+      .hero {
+        grid-template-columns: 1fr;
+        padding-top: 24px;
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      * {
+        transition: none !important;
+      }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <span>
+      <svg width="28" height="28" viewBox="0 0 18 18" fill="currentColor" aria-hidden="true">
+        <path d="M4 2h2.5v2.5h1.25V2h2.5v2.5h1.25V2H14v5h-1.75L13 13.5h1.5V16h-11v-2.5H5L5.75 7H4z" />
+      </svg>
+      Rook
+    </span>
+    <a class="github-button" href="https://github.com/Haffels/Clipboard" target="_blank" rel="noopener">
+      <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
+        <path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27s1.36.09 2 .27c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8Z" />
+      </svg>
+      GitHub
+    </a>
+  </header>
+
+  <main>
+    <div class="hero">
+      <div>
+        <h1>Your clipboard, but filed.</h1>
+        <p>
+          Rook is a clipboard drawer that lives in your Mac’s menu bar.
+          Press Control-Shift-V, flip to the card you want and paste it.
+        </p>
+        <a class="button" href="#install">Build Rook</a>
+      </div>
+
+      <div class="drawer" id="drawer">
+        <p>Try it: hover over a card, then click to copy.</p>
+      </div>
+    </div>
+
+    <section>
+      <h2>Made for the things you reuse</h2>
+      <dl>
+        <div>
+          <dt>Coloured tabs</dt>
+          <dd>Tell text, code, links, images, files and keys apart at a glance, and see which app each came from.</dd>
+        </div>
+        <div>
+          <dt>Thumbtacks</dt>
+          <dd>Pin a card and it stays at the top. Pinned text and files are still there after a restart.</dd>
+        </div>
+        <div>
+          <dt>Paste queue</dt>
+          <dd>Copy a name, email and address, then paste them one by one in the same order.</dd>
+        </div>
+        <div>
+          <dt>Careful with keys</dt>
+          <dd>Common API key formats are masked and deleted after ten minutes unless you pin them.</dd>
+        </div>
+        <div>
+          <dt>Room to change your mind</dt>
+          <dd>Delete a card, or clear the drawer, and you have four seconds to undo.</dd>
+        </div>
+        <div>
+          <dt>Stays on your Mac</dt>
+          <dd>Rook makes no network requests. Pinned text is saved unencrypted, so don’t pin passwords.</dd>
+        </div>
+      </dl>
+    </section>
+
+    <section>
+      <h2>Keep your hands on the keyboard</h2>
+      <table>
+        <tbody>
+          <tr>
+            <td>Open the drawer (you can change this)</td>
+            <td>⌃⇧V</td>
+          </tr>
+          <tr>
+            <td>Flip through cards</td>
+            <td>↑ ↓</td>
+          </tr>
+          <tr>
+            <td>Copy the selected card</td>
+            <td>Return</td>
+          </tr>
+          <tr>
+            <td>Paste the next queued item (you can change this)</td>
+            <td>⌃⌥V</td>
+          </tr>
+        </tbody>
+      </table>
+    </section>
+
+    <section id="install">
+      <h2>Build it yourself</h2>
+      <p>You need macOS 13 or later and Apple’s Command Line Tools with Swift 5.9 or newer.</p>
+      <pre><code>git clone https://github.com/Haffels/Clipboard.git
+cd Clipboard
+./build.sh
+open Rook.app</code></pre>
+    </section>
+  </main>
+
+  <footer>Made by Haffels.</footer>
+
+  <div id="toast" role="status"></div>
+
+  <script>
+    const DEMO_CARDS = [
+      {
+        type: "Text",
+        color: "#5B6472",
+        text: "Thanks for getting back to me. Thursday at 2 works well."
+      },
+      {
+        type: "Link",
+        color: "#2F63E0",
+        text: "github.com/Haffels/Chess"
+      },
+      {
+        type: "Code",
+        color: "#7C4DDB",
+        text: "git status --short"
+      },
+      {
+        type: "Colour",
+        color: "#C2367A",
+        text: "#4C6FFF"
+      },
+      {
+        type: "Key",
+        color: "#B45309",
+        text: "sk-F••••••••••••"
+      },
+      {
+        type: "File",
+        color: "#3F7D2C",
+        text: "holiday-plans.pdf"
+      }
+    ];
+
+    const drawerEl = document.getElementById("drawer");
+    const toastEl = document.getElementById("toast");
+    let toastTimer;
+
+    function showToast(message) {
+      toastEl.textContent = message;
+      toastEl.classList.add("on");
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => toastEl.classList.remove("on"), 1400);
+    }
+
+    async function copyCardText(text) {
+      try {
+        await navigator.clipboard.writeText(text);
+        showToast("Copied");
+      } catch {
+        showToast("Your browser blocked copying");
+      }
+    }
+
+    function createCardButton(card, index) {
+      const button = document.createElement("button");
+      button.className = "file";
+      button.style.setProperty("--tab-color", card.color);
+      button.style.setProperty("--tab-offset", `${(index % 3) * 31}%`);
+
+      const tab = document.createElement("span");
+      tab.className = "tab";
+      tab.textContent = card.type;
+
+      const body = document.createElement("span");
+      body.className = "body";
+      body.textContent = card.text;
+
+      button.append(tab, body);
+      button.addEventListener("click", () => copyCardText(card.text));
+      return button;
+    }
+
+    DEMO_CARDS.forEach((card, index) => {
+      drawerEl.append(createCardButton(card, index));
+    });
+  </script>
+</body>
+</html>
